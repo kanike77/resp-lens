@@ -1,0 +1,24 @@
+# Local builds and generated Tauri permissions
+/build/
+/target/
+/src-tauri/target/
+/src-tauri/gen/schemas/
+
+# Local settings and development tools
+.DS_Store
+.idea/
+.vscode/
+.codex/
+.agents/
+*.log
+.env
+.env.*
+profiles.json
+connections.json
+*.rdb
+*.aof
+*.pem
+*.p12
+*.p8
+*.app/
+*.dmg

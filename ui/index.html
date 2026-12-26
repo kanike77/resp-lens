@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RESP Lens</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="key-order.js" defer></script>
+  <script src="search.js" defer></script>
+  <script src="preview.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body class="opening">
+  <!-- Lucide 0.468.0 | https://lucide.dev
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+-->
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
+    <symbol id="icon-add" viewBox="0 0 24 24"><path d="M5 12h14" />
+  <path d="M12 5v14" /></symbol>
+    <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+  <path d="M21 3v5h-5" />
+  <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+  <path d="M8 16H3v5" /></symbol>
+    <symbol id="icon-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></symbol>
+    <symbol id="icon-disconnect" viewBox="0 0 24 24"><path d="m19 5 3-3" />
+  <path d="m2 22 3-3" />
+  <path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z" />
+  <path d="M7.5 13.5 10 11" />
+  <path d="M10.5 16.5 13 14" />
+  <path d="m12 6 6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z" /></symbol>
+    <symbol id="icon-edit" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
+  <path d="m15 5 4 4" /></symbol>
+    <symbol id="icon-delete" viewBox="0 0 24 24"><path d="M3 6h18" />
+  <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+  <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+  <line x1="10" x2="10" y1="11" y2="17" />
+  <line x1="14" x2="14" y1="11" y2="17" /></symbol>
+    <symbol id="icon-view" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+  <circle cx="12" cy="12" r="3" /></symbol>
+    <symbol id="icon-filter" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" /></symbol>
+    <symbol id="icon-more" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+    <symbol id="icon-cancel" viewBox="0 0 24 24"><path d="M18 6 6 18" />
+  <path d="m6 6 12 12" /></symbol>
+  <symbol id="icon-cpu" viewBox="0 0 24 24"><rect width="16" height="16" x="4" y="4" rx="2" />
+  <rect width="6" height="6" x="9" y="9" rx="1" />
+  <path d="M15 2v2" />
+  <path d="M15 20v2" />
+  <path d="M2 15h2" />
+  <path d="M2 9h2" />
+  <path d="M20 15h2" />
+  <path d="M20 9h2" />
+  <path d="M9 2v2" />
+  <path d="M9 20v2" /></symbol>
+    <symbol id="icon-activity" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" /></symbol>
+    <symbol id="icon-memory-stick" viewBox="0 0 24 24"><path d="M6 19v-3" />
+  <path d="M10 19v-3" />
+  <path d="M14 19v-3" />
+  <path d="M18 19v-3" />
+  <path d="M8 11V9" />
+  <path d="M16 11V9" />
+  <path d="M12 11V9" />
+  <path d="M2 15h20" />
+  <path d="M2 7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v1.1a2 2 0 0 0 0 3.837V17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5.1a2 2 0 0 0 0-3.837Z" /></symbol>
+    <symbol id="icon-key-round" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+  <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" /></symbol>
+    <symbol id="icon-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2" />
+  <line x1="8" x2="16" y1="21" y2="21" />
+  <line x1="12" x2="12" y1="17" y2="21" /></symbol>
+    <symbol id="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" />
+  <path d="M12 2v2" />
+  <path d="M12 20v2" />
+  <path d="m4.93 4.93 1.41 1.41" />
+  <path d="m17.66 17.66 1.41 1.41" />
+  <path d="M2 12h2" />
+  <path d="M20 12h2" />
+  <path d="m6.34 17.66-1.41 1.41" />
+  <path d="m19.07 4.93-1.41 1.41" /></symbol>
+    <symbol id="icon-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></symbol>
+    <symbol id="icon-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
+    <symbol id="icon-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></symbol>
+    <symbol id="icon-server" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="icon-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/></symbol>
+    <symbol id="icon-folder" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity=".10" d="M3 18V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+    <symbol id="icon-openfolder" viewBox="0 0 24 24"><path d="M3 18V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v1"/><path fill="currentColor" fill-opacity=".12" d="M3 18l2.6-7H22l-2.5 7a2 2 0 0 1-2 1.5H5c-1.2 0-1.6-.5-2-1.5Z"/></symbol>
+    <symbol id="icon-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 13h18" /></symbol>
+    <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 1.5" /></symbol>
+  </defs></svg>
+  <template id="actionIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use></use></svg></template>
+  <header class="app-bar">
+    <div class="brand"><img class="brand-mark" src="brand.png" alt="" draggable="false"><strong>RESP Lens</strong>
+      <button id="add" class="icon" title="新建连接" aria-label="新建连接"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-add"></use></svg></button>
+    </div>
+    <div id="location" hidden>
+      <i id="connectionDot"></i><span id="connectionName"></span>
+      <span id="currentDb" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-chevron-right"></use></svg><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-db"></use></svg><span id="databaseName"></span></span>
+    </div>
+    <div id="metrics" role="group" aria-label="当前 Redis 连接指标" hidden>
+      <span class="metric" title="每秒执行的命令数"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-activity"></use></svg><span id="metricOps">—</span></span>
+      <span class="metric" title="已使用的内存"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-memory-stick"></use></svg><span id="metricMemory">—</span></span>
+      <span class="metric clients" title="已连接的客户端数"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-monitor"></use></svg><span id="metricClients">—</span></span>
+      <button id="metricsToggle" aria-expanded="false" aria-controls="metricsPanel">指标 <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-more"></use></svg></button>
+      <section id="metricsPanel" aria-label="连接指标详情" hidden>
+        <strong id="metricsName"></strong>
+        <div><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-cpu"></use></svg>CPU 使用率<span id="metricCpu">—</span></div>
+        <div><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-key-round"></use></svg>全部库键数<span id="metricKeys">—</span></div>
+        <div class="client-detail"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-monitor"></use></svg>连接数<span id="clientCount">—</span></div>
+        <div class="metric-controls">
+          <label for="metricsInterval">自动刷新</label>
+          <select id="metricsInterval" title="指标自动刷新间隔">
+            <option value="0">手动</option><option value="5" selected>5 秒</option><option value="15">15 秒</option><option value="30">30 秒</option><option value="60">60 秒</option>
+          </select>
+          <button class="icon" id="metricsRefresh" title="立即刷新连接指标" aria-label="立即刷新连接指标"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-refresh"></use></svg></button>
+        </div>
+      </section>
+    </div>
+    <button id="appearance" class="icon" aria-label="切换到暗色模式" title="切换到暗色模式"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-sun"></use></svg></button>
+  </header>
+  <main>
+    <aside id="sidebar" aria-label="数据库浏览">
+      <form id="search" role="search">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-search"></use></svg>
+        <input id="pattern" aria-label="搜索键名" list="history" placeholder="搜索键名" autocomplete="off" spellcheck="false" disabled>
+        <datalist id="history"></datalist>
+        <span class="shortcut">⌘F</span>
+        <button type="button" id="clearSearch" class="icon" title="清除搜索" aria-label="清除搜索" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-cancel"></use></svg></button>
+        <label class="scope"><select id="searchScope" aria-label="搜索范围" disabled>
+          <option value="current">当前库</option><option value="all" selected>全部库</option>
+        </select><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-more"></use></svg></label>
+      </form>
+      <section id="searchResults" aria-label="搜索结果" hidden>
+        <div id="searchSummary" role="status"></div>
+        <div id="resultViewport"><div id="resultSpace"></div></div>
+      </section>
+      <div id="viewport" role="tree" aria-label="Redis 连接树" tabindex="0"><div id="space"></div></div>
+    </aside>
+    <div id="splitter" role="separator" tabindex="0" aria-orientation="vertical" aria-label="调整连接栏宽度" aria-controls="sidebar" title="左右拖动调整宽度"></div>
+    <section id="viewer" aria-label="键详情">
+      <div id="empty">
+        <section id="startGuide">
+          <img src="brand.png" alt="" draggable="false">
+          <h1>RESP Lens</h1>
+          <p class="first-connection">添加第一个 Redis 连接，开始浏览和编辑键值。</p>
+          <p class="saved-connections">从左侧打开已保存的连接，或添加新连接。</p>
+          <button type="button" id="startConnection" class="primary"><svg aria-hidden="true"><use href="#icon-add"></use></svg>新建连接</button>
+          <small class="first-connection"><svg aria-hidden="true"><use href="#icon-key-round"></use></svg>密码保存在这台 Mac 的钥匙串中</small>
+        </section>
+        <section id="browseGuide" hidden>
+          <svg aria-hidden="true" class="empty-key"><use href="#icon-key-round"></use></svg>
+          <h2>选择一个键</h2>
+          <p>从左侧打开键，或用 <code>orders:*</code> 这样的模式搜索。</p>
+          <button type="button" id="startSearch"><svg aria-hidden="true"><use href="#icon-search"></use></svg>搜索键名 <kbd>⌘ F</kbd></button>
+        </section>
+      </div>
+      <article hidden>
+        <div class="detail-head">
+          <div class="key-summary">
+            <div class="key-heading">
+              <h2 id="key"></h2><span class="key-type" id="detailType" hidden></span>
+              <button id="copy" class="icon" title="复制完整键名" aria-label="复制完整键名"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-copy"></use></svg></button>
+            </div>
+            <div id="meta">
+              <span id="detailSize"></span>
+              <button id="detailTtl" title="修改过期时间" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-clock"></use></svg><span></span><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-edit"></use></svg></button>
+            </div>
+          </div>
+          <div class="actions">
+            <button id="addEntry" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-add"></use></svg><span></span></button>
+            <button id="reloadValue" class="icon" title="刷新值" aria-label="刷新值"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-refresh"></use></svg></button>
+            <button id="keyMenu" class="icon" title="键操作" aria-label="键操作" aria-haspopup="menu"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-dots"></use></svg></button>
+          </div>
+        </div>
+        <div class="list-head">
+          <div id="columnHead"></div>
+          <div class="page-controls">
+            <span id="loadedCount"></span>
+            <button id="more" hidden>加载更多 <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-more"></use></svg></button>
+            <button id="previewToggle" class="icon" aria-label="收起预览" aria-expanded="true" aria-controls="previewPanel"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-panel"></use></svg></button>
+          </div>
+        </div>
+        <div id="values" tabindex="0" role="listbox" aria-label="集合元素"></div>
+        <section id="previewPanel" aria-label="值预览">
+          <div id="previewSplitter" tabindex="0" role="separator" aria-orientation="horizontal" aria-label="调整预览区高度" aria-controls="previewBody" title="上下拖动调整预览高度"></div>
+          <div class="value-bar">
+            <strong><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-panel"></use></svg><span id="previewTitle"></span></strong>
+            <div id="format" role="group" aria-label="显示格式">
+              <button data-format="string">原文</button><button data-format="json">JSON</button><button data-format="hex">HEX</button>
+            </div>
+            <div class="tools">
+              <button id="copyValue" aria-label="复制值"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-copy"></use></svg><span>复制值</span></button>
+              <button id="editValue" aria-label="编辑值"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-edit"></use></svg><span>编辑</span></button>
+              <button id="valueMenu" class="icon" aria-label="更多值操作" aria-haspopup="menu" title="更多值操作"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-dots"></use></svg></button>
+            </div>
+          </div>
+          <p id="formatNote" role="status"></p>
+          <div id="previewBody" tabindex="0" aria-label="内容"></div>
+        </section>
+      </article>
+    </section>
+  </main>
+  <footer>
+    <div class="db-status"><span id="status" role="status"></span><button id="browseAll" hidden>浏览全部</button></div>
+    <div id="valueHints"></div>
+    <div id="encoding"></div>
+  </footer>
+  <dialog id="dialog" aria-labelledby="dialogTitle">
+    <form id="profileForm">
+      <h2 id="dialogTitle">新建连接</h2>
+      <label>连接名称<input name="name" required autofocus></label>
+      <label>连接标识色<select id="profileColor">
+        <option value="">默认</option><option value="red">红色</option><option value="orange">橙色</option>
+        <option value="green">绿色</option><option value="blue">蓝色</option><option value="purple">紫色</option>
+      </select></label>
+      <div class="address">
+        <label>主机<input name="host" required spellcheck="false"></label>
+        <label>端口<input name="port" type="number" value="6379" min="1" max="65535" required></label>
+      </div>
+      <label>用户名<input name="username" autocomplete="off" spellcheck="false"></label>
+      <label>密码<input name="password" type="password" autocomplete="new-password"></label>
+      <label id="clearPasswordRow" hidden><input id="clearPassword" type="checkbox">移除已保存的密码</label>
+      <output id="formError" role="status"></output>
+      <div class="actions"><button id="cancel" type="button">取消</button><button class="primary">保存</button></div>
+    </form>
+  </dialog>
+  <dialog id="dbNoteDialog" aria-labelledby="dbNoteTitle">
+    <form id="dbNoteForm">
+      <h2 id="dbNoteTitle">编辑数据库备注</h2>
+      <p id="dbNoteTarget"></p>
+      <label>备注名称<input id="dbNoteInput" type="text" placeholder="留空可清除备注" autofocus></label>
+      <div class="actions"><button id="cancelDbNote" type="button">取消</button><button class="primary">保存</button></div>
+    </form>
+  </dialog>
+  <dialog id="ttlDialog" aria-labelledby="ttlTitle">
+    <form id="ttlForm">
+      <h2 id="ttlTitle">编辑 TTL</h2>
+      <p id="ttlTarget"></p>
+      <label>过期时间（秒）<input id="ttlSeconds" type="text" autocomplete="off" spellcheck="false" autofocus aria-describedby="ttlHelp"></label>
+      <p id="ttlHelp">输入正整数设置过期时间，输入 -1 取消过期。</p>
+      <output id="ttlError" role="status"></output>
+      <div class="actions"><button id="cancelTtl" type="button">取消</button><button id="saveTtl" class="primary">保存</button></div>
+    </form>
+  </dialog>
+  <dialog id="mutationDialog" aria-labelledby="mutationTitle">
+    <form id="mutationForm">
+      <h2 id="mutationTitle"></h2>
+      <p id="mutationTarget"></p>
+      <label id="newNameRow">键名<textarea id="newName" rows="1" spellcheck="false"></textarea></label>
+      <label id="newKindRow">类型<select id="newKind">
+        <option value="string">STRING</option><option value="list">LIST</option>
+        <option value="set">SET</option><option value="hash">HASH</option><option value="zset">ZSET</option>
+      </select></label>
+      <label id="fieldRow">字段<textarea id="entryField" rows="2" spellcheck="false"></textarea></label>
+      <label id="entryRow"><span id="entryLabel">值</span><textarea id="entryText" rows="6" spellcheck="false"></textarea></label>
+      <label id="scoreRow">分数<input id="entryScore" spellcheck="false"></label>
+      <p id="mutationNote"></p>
+      <output id="mutationError" role="status"></output>
+      <div class="actions"><button id="cancelMutation" type="button">取消</button><button id="commitMutation" class="primary">保存</button></div>
+    </form>
+  </dialog>
+  <dialog id="deleteDialog" aria-labelledby="deleteTitle" aria-describedby="deleteMessage">
+    <h2 id="deleteTitle"></h2>
+    <p id="deleteMessage"></p>
+    <dl id="deleteTarget"></dl>
+    <output id="deleteError" role="status"></output>
+    <div class="actions">
+      <button id="cancelDelete" autofocus>取消</button>
+      <button id="confirmDelete" class="destructive">删除</button>
+    </div>
+  </dialog>
+  <div id="menu" role="menu" hidden></div>
+</body>
+</html>
