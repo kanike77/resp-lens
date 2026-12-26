@@ -1,33 +1,32 @@
-<p align="center"><img src="ui/brand.png" width="84" height="84" alt=""></p>
-<h1 align="center">RESP Lens</h1>
-<p align="center">A Redis® desktop client for Apple silicon Macs</p>
-<p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>　｜　<a href="#build-on-macos">Build on macOS</a> · <a href="docs/releases/v0.1.0.md">v0.1.0 release notes (unreleased)</a></p>
+<h1 align="center"><img src="ui/brand.png" width="64" height="64" alt=""><br>RESP Lens</h1>
+<p align="center">A Redis® desktop client for Apple silicon Macs with cross-database search and JSON previews.</p>
+<p align="center">Simplified Chinese UI only · <a href="README.zh-CN.md">中文文档</a> · <a href="#build-on-macos">Build</a></p>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/queue-dark.png">
-  <img src="docs/images/queue-light.png" width="100%" alt="A message in orders:pending shown as the original Python dictionary and as formatted JSON">
+  <img src="docs/images/queue-light.png" width="100%" alt="Four orders in the orders:pending list with the selected Python dictionary previewed as JSON">
 </picture>
-<p align="center">Sample data　·　<a href="docs/images/queue-light.png">Light</a>　<a href="docs/images/queue-dark.png">Dark</a>　<a href="docs/images/search.png">Cross-database search</a>　<a href="docs/images/welcome.png">First launch</a></p>
+<p align="center">Sample data · <a href="docs/images/queue-light.png">Light</a> · <a href="docs/images/queue-dark.png">Dark</a> · <a href="docs/images/search.png">Search</a> · <a href="docs/images/welcome.png">First launch</a></p>
 
 ## Features
 
 | Feature | Scope |
 | --- | --- |
-| Connections | Username and password authentication, connection colors and database notes. Passwords are stored in macOS Keychain. |
-| Key search | Grouped keys, exact lookups and cross-database pattern matching. |
-| Data types | Strings, lists, hashes, sets and sorted sets. |
-| Value previews | Text, JSON and hex views, with support for Python dictionaries and lists. |
+| Profiles | Username and password authentication, connection colors and database notes. Passwords are stored in macOS Keychain. |
+| Search | Key grouping, exact lookups and cross-database wildcard searches. |
+| Types | Strings, lists, hashes, sets and sorted sets. |
+| Previews | Text, JSON and hex views, with support for Python dictionaries and lists. |
 | Editing | Key creation, renaming and deletion, UTF-8 value editing and expiry (TTL) controls. |
-| Server metrics | Operations per second, memory use, connected clients, CPU usage and total key count. |
+| Metrics | Operations per second, memory use, connected clients, CPU usage and total key count. |
 
 ## Build on macOS
 
-| Component | Environment |
+| Item | Environment |
 | --- | --- |
-| Platform | macOS on Apple silicon (ARM64), Simplified Chinese interface |
-| Build tools | Xcode Command Line Tools, Rust and Cargo |
-| Rust target | `aarch64-apple-darwin` and its standard library |
-| Redis server | Standalone instance over TCP |
+| Platform | macOS on Apple silicon (ARM64) |
+| Tools | Xcode Command Line Tools, Rust and Cargo |
+| Target | `aarch64-apple-darwin` and its Rust standard library |
+| Server | Tested with Redis® 7.2.7 in standalone mode over TCP |
 
 **Build and launch** (from the project root)
 
@@ -40,12 +39,14 @@ Local builds are signed ad hoc and are not notarized by Apple.
 
 ## Limitations and data safety
 
-- Connections use plain TCP on trusted networks. TLS, SSH tunnels, Sentinel discovery and cluster routing are unsupported.
-- The editor does not support Redis streams.
+- Connections are limited to standalone servers over plain TCP on trusted networks. TLS, SSH tunnels, Sentinel discovery and cluster routing are unsupported.
+- The editor does not support Redis® streams.
 - **Writes modify the target database directly. Clearing a database permanently deletes all keys in the selected logical database, regardless of the search filter.**
 
 ## Project and license
 
-[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.txt)
+[v0.1.0 release notes (unreleased)](docs/releases/v0.1.0.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.txt)
 
 RESP Lens is an independent client. It is not endorsed, supported or certified by Redis Ltd. Redis is a registered trademark of Redis Ltd. Any rights therein are reserved to Redis Ltd.
+
+Apple, Mac, macOS, Keychain and Xcode are trademarks of Apple Inc.
