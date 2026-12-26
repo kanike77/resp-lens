@@ -2,7 +2,9 @@
 
 RESP Lens is a local desktop client with write access. Use a restricted database account for browsing and a separate disposable instance for development. Plain TCP does not encrypt database traffic.
 
-Passwords are held in macOS Keychain. Connection metadata, database notes and key search history can still identify private services. Do not share profile files, real keys, server addresses, tokens, passwords or screenshots of private data.
+Remembered passwords are stored in macOS Keychain. Other passwords are kept in memory for the current connection and cleared on disconnect. For password-protected connections, changing the host, port or username requires re-entering the password or explicitly switching to passwordless access.
+
+Connection metadata, database notes and key search history can still identify private services. Do not share profile files, real keys, server addresses, tokens, passwords or screenshots of private data.
 
 ## Reporting a problem
 

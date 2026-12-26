@@ -37,9 +37,14 @@ impl App {
         let connection = slot.get_or_try_init(|| async {
             let profile = self.profiles.lock().map_err(|_| "配置不可用")?.rows.iter()
                 .find(|p| p.id == id.profile).cloned().ok_or("连接不存在")?;
-            let password_profile = profile.clone();
-            let password = tauri::async_runtime::spawn_blocking(move || password_profile.password())
-                .await.map_err(|e| e.to_string())??;
+            // 地址和凭据取自同一份快照，仅访问钥匙串时需要阻塞线程。
+            let password = if profile.authenticated {
+                let password_profile = profile.clone();
+                tauri::async_runtime::spawn_blocking(move || password_profile.password())
+                    .await.map_err(|e| e.to_string())??
+            } else {
+                profile.password()?
+            };
             let info = ConnectionInfo {
                 addr: ConnectionAddr::Tcp(profile.host, profile.port),
                 redis: RedisConnectionInfo {
@@ -51,7 +56,11 @@ impl App {
                 .set_connection_timeout(Duration::from_millis(profile.connect_ms.max(1)))
                 .set_response_timeout(Duration::from_millis(profile.execute_ms.max(1)));
             Client::open(info).map_err(|e| e.to_string())?
-                .get_multiplexed_async_connection_with_config(&config).await.map_err(|e| e.to_string())
+                .get_multiplexed_async_connection_with_config(&config).await.map_err(|e| {
+                    if e.kind() == redis::ErrorKind::AuthenticationFailed {
+                        "认证失败，请检查用户名和密码".to_owned()
+                    } else { e.to_string() }
+                })
         }).await?;
         let connection = connection.clone();
         Ok((slot, connection))
@@ -71,9 +80,15 @@ impl App {
         result.map_err(|e| e.to_string())
     }
 
-    fn disconnect(&self, profile: &str) -> Result<()> {
+    fn close_sessions(&self, profile: &str) -> Result<()> {
         self.sessions.lock().map_err(|_| "连接状态不可用")?.retain(|(id,_)| id.profile != profile);
         Ok(())
+    }
+
+    fn disconnect(&self, profile: &str) -> Result<()> {
+        let mut profiles = self.profiles.lock().map_err(|_| "配置不可用")?;
+        profiles.forget_session(profile);
+        self.close_sessions(profile)
     }
 }
 
@@ -95,13 +110,27 @@ fn disconnect(state: State<'_,App>, profile: String) -> Result<()> {
 }
 
 #[tauri::command]
+async fn connect_temporary(state: State<'_,App>, profile: String, host: String, port: u16,
+                           username: String, password: Option<String>) -> Result<bool> {
+    let ready = state.profiles.lock().map_err(|_| "配置不可用")?
+        .prepare_session(&profile, &host, port, &username, password)?;
+    if !ready { return Ok(false); }
+    // 先建立一次连接，避免数据库列表和计数请求各尝试一次错误密码。
+    if let Err(error) = state.session(&browser(profile.clone(), 0)).await {
+        state.disconnect(&profile)?;
+        return Err(error);
+    }
+    Ok(true)
+}
+
+#[tauri::command]
 async fn update_profile(app: tauri::AppHandle, profile: String, data: Input, clear_password: bool) -> Result<Profile> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<App>();
         let mut profiles = state.profiles.lock().map_err(|_| "配置不可用")?;
         let updated = profiles.update(&profile, data, clear_password);
         // 保存过程中已发出的只读请求使用原连接，下次展开时才建立新会话。
-        state.disconnect(&profile)?;
+        state.close_sessions(&profile)?;
         updated
     }).await.map_err(|e| e.to_string())?
 }
@@ -112,7 +141,7 @@ async fn delete_profile(app: tauri::AppHandle, profile: String) -> Result<()> {
         let state = app.state::<App>();
         let mut profiles = state.profiles.lock().map_err(|_| "配置不可用")?;
         let deleted = profiles.delete(&profile);
-        state.disconnect(&profile)?;
+        state.close_sessions(&profile)?;
         deleted
     }).await.map_err(|e| e.to_string())?
 }
@@ -252,6 +281,6 @@ fn main() {
             app.manage(App {profiles: Mutex::new(profiles), sessions: Mutex::new(VecDeque::new())});
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![profiles,add_profile,update_profile,delete_profile,disconnect,clear_db,create_key,rename_key,set_ttl,delete_key,databases,counts,scan,key_types,key_size,editor::inspect,editor::change_value,set_appearance,metrics::server_metrics])
+        .invoke_handler(tauri::generate_handler![profiles,add_profile,update_profile,delete_profile,disconnect,connect_temporary,clear_db,create_key,rename_key,set_ttl,delete_key,databases,counts,scan,key_types,key_size,editor::inspect,editor::change_value,set_appearance,metrics::server_metrics])
         .run(tauri::generate_context!()).expect("启动 RESP Lens 失败");
 }

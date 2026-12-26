@@ -1,6 +1,6 @@
-// 连接元数据保存在应用配置目录，密码单独存入本应用的 macOS 钥匙串条目。
+// 配置只保存连接元数据。记住的密码存入 macOS 钥匙串，临时密码仅在后端使用。
 use serde::{Deserialize, Serialize};
-use std::{fs, path::PathBuf};
+use std::{fs, path::PathBuf, sync::Arc};
 use std::os::unix::fs::OpenOptionsExt;
 use std::io::Write;
 use uuid::Uuid;
@@ -19,7 +19,13 @@ pub struct Profile {
     pub separator: String,
     pub connect_ms: u64,
     pub execute_ms: u64,
+    // 旧配置中 authenticated 仅表示已保存钥匙串凭据，无需迁移。
     pub authenticated: bool,
+    #[serde(default)]
+    pub prompt_password: bool,
+    // 写配置和向界面返回连接列表时都排除密码，快照只共享同一份内存。
+    #[serde(skip)]
+    session_password: Option<Arc<str>>,
     // 首次保存的凭据使用连接 ID，修改密码后改用独立的钥匙串条目。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     credential_id: Option<String>,
@@ -30,6 +36,7 @@ pub struct Input {
     pub name: String, pub host: String, pub port: u16,
     #[serde(default)] pub username: String,
     #[serde(default)] pub password: String,
+    pub remember_password: bool,
 }
 
 pub struct Profiles {
@@ -53,9 +60,12 @@ fn clean_staged(entry: Option<keyring::Entry>, error: String) -> String {
 impl Profile {
     fn credential_id(&self) -> &str { self.credential_id.as_deref().unwrap_or(&self.id) }
 
+    fn same_target(&self, host: &str, port: u16, username: &str) -> bool {
+        self.host == host && self.port == port && self.username == username
+    }
+
     fn matches_address(&self, other: &Self) -> bool {
-        self.name == other.name && self.host == other.host && self.port == other.port
-            && self.username == other.username
+        self.name == other.name && self.same_target(&other.host, other.port, &other.username)
     }
 
     fn validate_address(&self) -> Result<()> {
@@ -66,6 +76,10 @@ impl Profile {
     }
 
     pub fn password(&self) -> Result<Option<String>> {
+        if self.prompt_password {
+            let password = self.session_password.as_deref().ok_or("请输入连接密码")?;
+            return Ok(Some(password.to_owned()));
+        }
         if !self.authenticated { return Ok(None); }
         credential(self.credential_id())?.get_password().map(Some).map_err(|e| e.to_string())
     }
@@ -110,10 +124,32 @@ impl Profiles {
     }
 
     pub fn add(&mut self, data: Input) -> Result<bool> {
+        let temporary = !data.remember_password && !data.password.is_empty();
         self.insert(Profile { id: Uuid::new_v4().to_string(), name: data.name.trim().into(),
             host: data.host.trim().into(), port: data.port, username: data.username, pattern: "*".into(),
             separator: ":".into(), connect_ms: 5000, execute_ms: 10000,
-            authenticated: !data.password.is_empty(), credential_id: None }, &data.password)
+            authenticated: data.remember_password && !data.password.is_empty(), credential_id: None,
+            prompt_password: temporary, session_password: temporary.then(|| Arc::from(data.password.as_str())) },
+            &data.password)
+    }
+
+    pub fn prepare_session(&mut self, id: &str, host: &str, port: u16, username: &str,
+                           password: Option<String>) -> Result<bool> {
+        let profile = self.rows.iter_mut().find(|p| p.id == id).ok_or("连接不存在")?;
+        if !profile.prompt_password || !profile.same_target(host, port, username) {
+            return Err("连接配置已更改，请重新打开连接".into());
+        }
+        if let Some(value) = password {
+            if value.is_empty() { return Err("请输入连接密码".into()); }
+            profile.session_password = Some(Arc::from(value));
+        }
+        Ok(profile.session_password.is_some())
+    }
+
+    pub fn forget_session(&mut self, id: &str) {
+        if let Some(profile) = self.rows.iter_mut().find(|p| p.id == id) {
+            profile.session_password = None;
+        }
     }
 
     pub fn update(&mut self, id: &str, data: Input, clear_password: bool) -> Result<Profile> {
@@ -132,23 +168,38 @@ impl Profiles {
             return Err("同名连接已存在".into());
         }
 
-        let change_password = clear_password || !data.password.is_empty();
-        let old_entry = if change_password && previous.authenticated {
+        let entered = !data.password.is_empty();
+        let protected = previous.authenticated || previous.prompt_password;
+        // 只有目标和账号都不变时才允许留空沿用密码。改名、改颜色不影响凭据。
+        if protected && !clear_password && !entered {
+            if !previous.same_target(&profile.host, profile.port, &profile.username) {
+                return Err("地址或用户名已更改，请重新输入密码或选择无需密码".into());
+            }
+            if previous.prompt_password && data.remember_password {
+                return Err("请输入要存入钥匙串的密码".into());
+            }
+        }
+        let replace = clear_password || entered || (previous.authenticated && !data.remember_password);
+        let old_entry = if replace && previous.authenticated {
             Some(credential(previous.credential_id())?)
         } else { None };
 
         // 新密码先写到独立位置，保存配置期间原配置和原密码都可继续使用。
         let mut staged = None;
-        if !data.password.is_empty() {
+        if entered && data.remember_password {
             let version = Uuid::new_v4().to_string();
             let entry = credential(&version)?;
             entry.set_password(&data.password).map_err(|e| e.to_string())?;
             profile.authenticated = true;
             profile.credential_id = Some(version);
+            profile.prompt_password = false;
+            profile.session_password = None;
             staged = Some(entry);
-        } else if clear_password {
+        } else if replace {
             profile.authenticated = false;
             profile.credential_id = None;
+            profile.prompt_password = !clear_password;
+            profile.session_password = entered.then(|| Arc::from(data.password));
         }
         let mut rows = self.rows.clone();
         rows[index] = profile.clone();

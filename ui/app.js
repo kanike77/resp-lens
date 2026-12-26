@@ -440,8 +440,58 @@ async function loadProfiles() {
   document.body.classList.toggle('welcome',profiles.size===0);
   render();
 }
+let passwordTarget=null;
+async function connectTemporary(n) {
+  const {id,host,port,username}=n.profile;
+  const dialog=$('passwordDialog'), input=$('sessionPassword');
+  const submitting=passwordTarget===n;
+  n.busy=true;
+  if(submitting) {
+    $('passwordError').textContent='';
+    $('cancelPassword').disabled=$('connectPassword').disabled=input.disabled=true;
+  }
+  render();
+  try {
+    // 首次打开时先用后端已有的临时密码，断开后才需要再次输入。
+    const pending=call('connect_temporary',{profile:id,host,port,username,password:submitting?input.value:null});
+    if(submitting) input.value='';
+    if(await pending) {
+      if(submitting) dialog.close();
+      return true;
+    }
+    if(selected===n && !document.querySelector('dialog[open]')) {
+      passwordTarget=n;
+      $('passwordTarget').textContent=n.name+'\n'+(username?username+'@':'')+host+':'+port;
+      $('passwordError').textContent='';
+      dialog.showModal();
+    }
+  } catch(e) {
+    if(submitting) $('passwordError').textContent=String(e);
+    else say(e);
+  } finally {
+    n.pendingPassword=false;
+    n.busy=false;
+    if(submitting) {
+      $('cancelPassword').disabled=$('connectPassword').disabled=input.disabled=false;
+      if(dialog.open) input.focus();
+    }
+    render();
+  }
+  return false;
+}
+$('passwordForm').onsubmit=ev=>{
+  ev.preventDefault();
+  void openProfile(passwordTarget);
+};
+$('cancelPassword').onclick=()=>$('passwordDialog').close();
+$('passwordDialog').oncancel=ev=>{if(passwordTarget?.busy) ev.preventDefault();};
+$('passwordDialog').onclose=()=>{
+  passwordTarget=null;
+  $('passwordForm').reset();
+};
 async function openProfile(n) {
   if(n.busy) return;
+  if(n.profile.prompt_password && !n.hasSession && !await connectTemporary(n)) return;
   const version = ++n.version;
   n.hasSession=true;
   n.metricsReady=false;
@@ -976,15 +1026,16 @@ async function disconnectProfile(n) {
   render();
   try {
     await call('disconnect',{profile:n.profile.id});
-    n.hasSession=false;
-    say(n.name+' 已断开');
+    say(n.pendingPassword?'已清除 '+n.name+' 的临时密码':n.name+' 已断开');
+    n.hasSession=n.pendingPassword=false;
   } catch(e) {say(e);}
   finally {n.busy=false;render();}
 }
 function connectionActions(n) {
   return [
     {icon:'refresh',title:'刷新连接',run:()=>refreshConnection(n),disabled:!!n.busy},
-    {icon:'disconnect',title:'断开连接',run:()=>disconnectProfile(n),disabled:!!n.busy||!n.hasSession},
+    {icon:'disconnect',title:n.pendingPassword?'清除临时密码':'断开连接',run:()=>disconnectProfile(n),
+      disabled:!!n.busy||(!n.hasSession && !n.pendingPassword)},
     {icon:'edit',title:'编辑连接',run:()=>profileDialog(n),disabled:!!n.busy},
     {icon:'delete',title:'删除连接',run:()=>confirmDeletion(n),disabled:!!n.busy},
   ];
@@ -1419,6 +1470,25 @@ $('cancelDelete').onclick=()=>$('deleteDialog').close();
 $('confirmDelete').onclick=performDeletion;
 $('deleteDialog').addEventListener('cancel',ev=>{if(deleting) ev.preventDefault();});
 $('deleteDialog').addEventListener('close',()=>{pendingDeletion=null;});
+function updatePasswordOptions() {
+  const profile=editingProfile?.profile;
+  const {host,port,username,password}=$('profileForm').elements;
+  const remember=$('rememberPassword'), clear=$('clearPassword').checked;
+  const protectedProfile=profile?.authenticated || profile?.prompt_password;
+  const changed=protectedProfile && (host.value.trim()!==profile.host ||
+    Number(port.value)!==profile.port || username.value!==profile.username);
+  const removing=profile?.authenticated && (clear || !remember.checked);
+  remember.disabled=clear;
+  password.disabled=clear;
+  password.required=!clear && (changed || (profile?.prompt_password && remember.checked));
+  password.placeholder=clear?'':changed?'请重新输入密码':password.required?'请输入要记住的密码':
+    removing?'留空则连接时询问':protectedProfile?'留空不更改密码':'可选';
+  const hint=$('passwordHint'), reenter=changed && !clear && !password.value;
+  hint.classList.toggle('warning',!!(removing || reenter));
+  hint.textContent=removing?'保存后将从 macOS 钥匙串移除原密码。':
+    clear?'此连接将不使用密码。':reenter?'地址或用户名已更改，请重新输入密码。':
+    remember.checked?'密码保存在 macOS 钥匙串。':'密码仅用于本次连接，断开后自动清除。';
+}
 function profileDialog(n=null) {
   if(savingProfile || n?.busy) return;
   editingProfile=n;
@@ -1428,21 +1498,30 @@ function profileDialog(n=null) {
   $('profileColor').value=n?.color || '';
   $('dialogTitle').textContent=profile?'编辑连接':'新建连接';
   $('formError').textContent='';
-  $('clearPasswordRow').hidden=!profile?.authenticated;
-  form.elements.password.disabled=false;
-  form.elements.password.placeholder=profile?.authenticated?'留空保留已保存的密码':'';
+  $('clearPasswordRow').hidden=!(profile?.authenticated || profile?.prompt_password);
+  $('rememberPassword').checked=!!profile?.authenticated;
   if(profile) for(const field of ['name','host','port','username']) {
     form.elements[field].value=profile[field];
   }
+  updatePasswordOptions();
   $('dialog').showModal();
 }
 $('add').onclick=$('startConnection').onclick=()=>profileDialog();
 $('startSearch').onclick=()=>{ $('pattern').focus(); $('pattern').select(); };
+$('rememberPassword').onchange=updatePasswordOptions;
+$('profileForm').elements.password.oninput=updatePasswordOptions;
 $('clearPassword').onchange=ev=>{
-  const password=$('profileForm').elements.password;
-  password.disabled=ev.target.checked;
-  if(ev.target.checked) password.value='';
+  if(ev.target.checked) $('profileForm').elements.password.value='';
+  $('rememberPassword').checked=!ev.target.checked && !!editingProfile?.profile.authenticated;
+  updatePasswordOptions();
 };
+for(const field of ['host','port','username']) {
+  $('profileForm').elements[field].oninput=()=>{
+    const profile=editingProfile?.profile;
+    if(profile?.authenticated || profile?.prompt_password) $('profileForm').elements.password.value='';
+    updatePasswordOptions();
+  };
+}
 $('cancel').onclick=()=>$('dialog').close();
 $('dialog').addEventListener('cancel',ev=>{if(savingProfile) ev.preventDefault();});
 $('dialog').addEventListener('close',()=>{
@@ -1456,6 +1535,8 @@ $('profileForm').onsubmit=async ev=>{
   const data=Object.fromEntries(new FormData(form));
   data.port=Number(data.port);
   const n=editingProfile, clearPassword=$('clearPassword').checked;
+  data.remember_password=$('rememberPassword').checked;
+  const hasTemporary=n?.profile.prompt_password && (n.hasSession || n.pendingPassword);
   const color=$('profileColor').value;
   savingProfile=true;
   $('cancel').disabled=true;
@@ -1477,6 +1558,8 @@ $('profileForm').onsubmit=async ev=>{
       // add_profile 返回是否成功，新增配置按后端追加顺序位于连接树末尾。
       saved=root.children[root.children.length-1];
     }
+    // 保存后尚未打开连接时也可以清除临时密码。界面只记录是否可清除。
+    saved.pendingPassword=saved.profile.prompt_password && !!(data.password || hasTemporary);
     // 标识色跟随本机连接 ID，不写入连接凭据或 Redis。
     saved.color=color;
     if(color) localStorage.setItem('profile-color:'+saved.profile.id,color);

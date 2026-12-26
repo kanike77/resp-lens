@@ -232,10 +232,24 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         <label>端口<input name="port" type="number" value="6379" min="1" max="65535" required></label>
       </div>
       <label>用户名<input name="username" autocomplete="off" spellcheck="false"></label>
-      <label>密码<input name="password" type="password" autocomplete="new-password"></label>
-      <label id="clearPasswordRow" hidden><input id="clearPassword" type="checkbox">移除已保存的密码</label>
+      <label>密码<input name="password" type="password" autocomplete="new-password" aria-describedby="passwordHint"></label>
+      <div class="password-options">
+        <label><input id="rememberPassword" type="checkbox" aria-describedby="passwordHint">记住密码</label>
+        <label id="clearPasswordRow" hidden><input id="clearPassword" type="checkbox">无需密码</label>
+      </div>
+      <p id="passwordHint" role="status"></p>
       <output id="formError" role="status"></output>
       <div class="actions"><button id="cancel" type="button">取消</button><button class="primary">保存</button></div>
+    </form>
+  </dialog>
+  <dialog id="passwordDialog" aria-labelledby="passwordTitle" aria-describedby="passwordTarget">
+    <form id="passwordForm">
+      <h2 id="passwordTitle">输入连接密码</h2>
+      <p id="passwordTarget"></p>
+      <label>密码<input id="sessionPassword" type="password" autocomplete="off" required autofocus></label>
+      <p class="password-note">仅用于本次连接，断开后自动清除。</p>
+      <output id="passwordError" role="status"></output>
+      <div class="actions"><button type="button" id="cancelPassword">取消</button><button class="primary" id="connectPassword">连接</button></div>
     </form>
   </dialog>
   <dialog id="dbNoteDialog" aria-labelledby="dbNoteTitle">

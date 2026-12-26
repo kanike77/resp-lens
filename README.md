@@ -12,7 +12,7 @@
 
 | Feature | Scope |
 | --- | --- |
-| Profiles | Username and password authentication, connection colors and database notes. Passwords are stored in macOS Keychain. |
+| Profiles | Username and password authentication, optional macOS Keychain storage, connection colors and database notes. |
 | Search | Key grouping, exact lookups and cross-database wildcard searches. |
 | Types | Strings, lists, hashes, sets and sorted sets. |
 | Previews | Text, JSON and hex views, with support for Python dictionaries and lists. |
