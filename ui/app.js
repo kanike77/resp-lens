@@ -1088,7 +1088,8 @@ async function copy(text) {
   }
 }
 // 备注仅保存在本机，使用连接 ID 和 DB 编号区分同名数据库。
-function dbNoteKey(db) { return 'db-note:'+db.profile.id+':'+db.db; }
+function dbNotePrefix(profileId) { return 'db-note:'+profileId+':'; }
+function dbNoteKey(db) { return dbNotePrefix(db.profile.id)+db.db; }
 let noteTarget=null;
 function openDbNote(db) {
   noteTarget=db;
@@ -1331,7 +1332,7 @@ function confirmDeletion(n) {
   pendingDeletion={node:n,db,profile};
   const title=n.kind==='profile'?'删除连接':n.kind==='db'?'清空 '+db.name:'删除 key';
   const message=n.kind==='profile'
-    ? '从本机移除连接配置和它保存的凭据。Redis 数据保持原样。'
+    ? '将从本机删除此连接的配置、已保存的密码、数据库备注和搜索历史。Redis 数据保持原样。'
     : n.kind==='db'?'将删除整个数据库中的所有 key，包括当前过滤条件以外的 key。':'将从此数据库删除下面的完整 key。';
   $('deleteTitle').textContent=title;
   $('deleteMessage').textContent=message;
@@ -1445,6 +1446,11 @@ async function performDeletion() {
       histories.delete(id);
       localStorage.removeItem('filters-'+id);
       localStorage.removeItem('profile-color:'+id);
+      // 直接按连接 ID 清理本地备注，涵盖未展开的数据库。
+      const prefix=dbNotePrefix(id);
+      for(const key of Object.keys(localStorage)) {
+        if(key.startsWith(prefix)) localStorage.removeItem(key);
+      }
       status='已删除本地连接 '+profile.name;
     } else {
       if(n.kind==='db') {

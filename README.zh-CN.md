@@ -24,9 +24,10 @@
 | 项&nbsp;目 | 环境 |
 | --- | --- |
 | 平台 | macOS（Apple 芯片，ARM64） |
-| 工具 | Xcode 命令行工具、Rust、Cargo |
+| 工具 | Xcode 命令行工具、Rust 1.92+、Cargo |
 | 目标 | `aarch64-apple-darwin` 及对应 Rust 标准库 |
-| 实测 | Redis® 7.2.7，单机模式，TCP 直连 |
+| 构建实测 | macOS 27.0、Rust 1.100.1、Cargo 1.100.1 |
+| 服务端实测 | Redis® 7.2.7，单机模式，TCP 直连 |
 
 **构建与启动**（项目根目录）
 
@@ -40,7 +41,7 @@ open "build/RESP Lens.app"
 ## 限制与安全
 
 - 仅支持明文 TCP 直连单机实例，适用于可信网络。不支持 TLS、SSH 隧道、Sentinel 发现或集群路由。
-- 暂不支持编辑 Redis® Stream。
+- 暂不支持查看或编辑 Redis® Stream 条目。
 - **写操作直接修改目标数据库。清空数据库会删除当前逻辑库的全部键，不受搜索条件限制，且无法撤销。**
 
 ## 项目与许可

@@ -24,8 +24,9 @@
 | Item | Environment |
 | --- | --- |
 | Platform | macOS on Apple silicon (ARM64) |
-| Tools | Xcode Command Line Tools, Rust and Cargo |
+| Tools | Xcode Command Line Tools, Rust 1.92+ and Cargo |
 | Target | `aarch64-apple-darwin` and its Rust standard library |
+| Tested build | macOS 27.0, Rust 1.100.1 and Cargo 1.100.1 |
 | Server | Tested with Redis® 7.2.7 in standalone mode over TCP |
 
 **Build and launch** (from the project root)
@@ -40,7 +41,7 @@ Local builds are signed ad hoc and are not notarized by Apple.
 ## Limitations and data safety
 
 - Connections are limited to standalone servers over plain TCP on trusted networks. TLS, SSH tunnels, Sentinel discovery and cluster routing are unsupported.
-- The editor does not support Redis® streams.
+- Redis® Stream entries cannot be viewed or edited.
 - **Writes modify the target database directly. Clearing a database permanently deletes all keys in the selected logical database, regardless of the search filter.**
 
 ## Project and license

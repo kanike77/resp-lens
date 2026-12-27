@@ -4,6 +4,8 @@ RESP Lens is a local desktop client with write access. Use a restricted database
 
 Remembered passwords are stored in macOS Keychain. Other passwords are kept in memory for the current connection and cleared on disconnect. For password-protected connections, changing the host, port or username requires re-entering the password or explicitly switching to passwordless access.
 
+Deleting a connection removes its local configuration, saved password, database notes and search history. Server data is unchanged.
+
 Connection metadata, database notes and key search history can still identify private services. Do not share profile files, real keys, server addresses, tokens, passwords or screenshots of private data.
 
 ## Reporting a problem
