@@ -1,12 +1,24 @@
 <h1 align="center"><img src="ui/brand.png" width="64" height="64" alt=""><br>RESP Lens</h1>
 <p align="center">A Redis® desktop client for Apple silicon Macs with cross-database search and JSON previews.</p>
-<p align="center">Simplified Chinese UI only · <a href="README.zh-CN.md">中文文档</a> · <a href="#build-on-macos">Build</a></p>
+<p align="center">Simplified Chinese UI · <a href="#installation">Download and install</a> · <a href="#build-on-macos">Build</a> · <a href="README.zh-CN.md">中文文档</a></p>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/queue-dark.png">
   <img src="docs/images/queue-light.png" width="100%" alt="The orders:pending list over TLS, with a Python dictionary previewed as JSON">
 </picture>
 <p align="center">Sample data · <a href="docs/images/queue-light.png">Light</a> · <a href="docs/images/queue-dark.png">Dark</a> · <a href="docs/images/search.png">Search</a> · <a href="docs/images/welcome.png">First launch</a></p>
+
+## Installation
+
+**Apple silicon (ARM64) · macOS 11.0+ · Safari 15.4+**
+
+[GitHub Releases](https://github.com/kanike77/resp-lens/releases) · v0.1.0 is not yet published.
+
+**Verify the download** with `shasum -a 256 -c SHA256SUMS.txt` in the directory containing `RESP-Lens_0.1.0_macOS_arm64.dmg` and `SHA256SUMS.txt` from the same release. Stop if verification fails.
+
+**Install** by opening the DMG and dragging **RESP Lens** into **Applications**. Launch it from Applications.
+
+**First launch** may be blocked by macOS. The app is signed ad hoc and has not been notarized by Apple. Follow [Apple’s guidance](https://support.apple.com/en-us/102445) only if you trust the source and the checksum matches. Stop if macOS reports damage or malware.
 
 ## Features
 
@@ -37,7 +49,7 @@
 open "build/RESP Lens.app"
 ```
 
-Local builds are signed ad hoc and are not notarized by Apple.
+**DMG packaging** requires [uv](https://docs.astral.sh/uv/). Run `./scripts/build-dmg.sh` to build the app and generate the DMG and `SHA256SUMS.txt` in `build/`. The script uses `uvx` to run dmgbuild 2.0.0 (Python 3.11+).
 
 ## Limitations and data safety
 

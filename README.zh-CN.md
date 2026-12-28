@@ -1,12 +1,24 @@
 <h1 align="center"><img src="ui/brand.png" width="64" height="64" alt=""><br>RESP Lens</h1>
 <p align="center">支持跨库搜索和 JSON 预览的 Redis® 桌面客户端，适用于搭载 Apple 芯片的 Mac。</p>
-<p align="center">仅提供简体中文界面 · <a href="README.md">English README</a> · <a href="#从源码构建">源码构建</a></p>
+<p align="center">简体中文界面 · <a href="#下载安装">下载安装</a> · <a href="#从源码构建">源码构建</a> · <a href="README.md">English</a></p>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/queue-dark.png">
   <img src="docs/images/queue-light.png" width="100%" alt="通过 TLS 连接查看 orders:pending 列表，将选中的 Python 字典预览为 JSON">
 </picture>
 <p align="center">示例数据 · <a href="docs/images/queue-light.png">浅色</a> · <a href="docs/images/queue-dark.png">深色</a> · <a href="docs/images/search.png">跨库搜索</a> · <a href="docs/images/welcome.png">首次启动</a></p>
+
+## 下载安装
+
+**Apple 芯片（ARM64） · macOS 11.0+ · Safari 15.4+**
+
+[GitHub Releases](https://github.com/kanike77/resp-lens/releases) · v0.1.0 尚未发布。
+
+**文件校验**　将 `RESP-Lens_0.1.0_macOS_arm64.dmg` 和同版本的 `SHA256SUMS.txt` 放在同一目录，运行 `shasum -a 256 -c SHA256SUMS.txt`。校验失败请勿安装。
+
+**安装**　打开 DMG，将 **RESP Lens** 拖入「应用程序」，从「应用程序」启动。
+
+**首次打开**　应用采用临时签名，未经 Apple 公证。macOS 可能阻止启动。仅在确认来源可信且校验通过后，参阅 [Apple 安全说明](https://support.apple.com/zh-cn/102445)。如系统提示应用已损坏或包含恶意软件，请停止安装。
 
 ## 核心功能
 
@@ -37,7 +49,7 @@
 open "build/RESP Lens.app"
 ```
 
-本地构建采用临时签名，未经 Apple 公证。
+**打包 DMG**　运行 `./scripts/build-dmg.sh`，在 `build/` 下生成 DMG 和 `SHA256SUMS.txt`。打包另需 [uv](https://docs.astral.sh/uv/)，脚本通过 `uvx` 调用固定版本的 dmgbuild。
 
 ## 限制与安全
 
