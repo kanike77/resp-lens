@@ -81,6 +81,8 @@ h2, h3, p { margin: 0; }
 #location { min-width: 0; padding: 0 16px 0 var(--spacing); gap: 7px; font-weight: 560; color: #f3f6fc; }
 #connectionDot { flex: none; width: 7px; height: 7px; margin-right: 2px; border-radius: 50%; background: var(--connection-color,#67d6a7); }
 #connectionDot.offline { background: transparent; border: 1px solid #adbed3; }
+#transport { flex: none; font-size: 11px; line-height: 18px; padding: 0 6px; border-radius: 4px; color: #ffd294; background: #efa63b1c; }
+#transport.tls { color: #90e6c4; background: #47cc971c; }
 [data-color=red] { --connection-color: #f27672; }
 [data-color=orange] { --connection-color: #eea144; }
 [data-color=green] { --connection-color: #37b98a; }
@@ -286,13 +288,19 @@ dialog { width: min(370px, 90vw); padding: 22px; border-radius: 12px; }
 dialog::backdrop { background: #17202b50; }
 dialog h2 { font-size: 17px; margin-bottom: 18px; }
 dialog label { display: grid; gap: 5px; min-width: 0; margin: 11px 0; }
-.address { display: grid; grid-template-columns: 1fr 84px; gap: 10px; }
+#dialog { width: min(420px, 90vw); }
+.address { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 11px 12px; }
 .address label { margin: 0; }
 dialog .actions { justify-content: flex-end; margin-top: 16px; }
 #formError:not(:empty), #passwordError:not(:empty) { display: block; color: var(--alert); margin: 10px 0; }
-.password-options { display: flex; justify-content: space-between; }
-.password-options label { display: flex; align-items: center; gap: 6px; margin: 0; cursor: pointer; }
-.password-options input { margin: 0; padding: 0; accent-color: var(--accent); }
+.connection-options { display: flex; justify-content: space-between; }
+.connection-options label { display: flex; align-items: center; gap: 6px; margin: 0; cursor: pointer; }
+.connection-options input { margin: 0; padding: 0; accent-color: var(--accent); }
+.transport-options { align-items: center; gap: 10px; margin-top: 12px; padding: 9px 10px; background: var(--panel); border-radius: 6px; }
+.transport-options label { flex: none; }
+.transport-hint { font-size: 12px; line-height: 1.45; color: var(--num); }
+.transport-hint.tls { color: var(--str); }
+#sessionTransport { margin-top: 6px; }
 #passwordHint, .password-note { margin-top: 6px; font-size: 12px; color: var(--muted); line-height: 1.45; }
 #passwordHint.warning { color: var(--alert); }
 #passwordTarget { color: var(--sub); white-space: pre-line; line-height: 1.5; }

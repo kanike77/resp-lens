@@ -12,7 +12,7 @@
 
 | Feature | Scope |
 | --- | --- |
-| Profiles | Username and password authentication, optional macOS Keychain storage, connection colors and database notes. |
+| Connections | Username and password authentication, optional TLS and macOS Keychain storage, connection colors and database notes. |
 | Search | Key grouping, exact lookups and cross-database wildcard searches. |
 | Types | Strings, lists, hashes, sets and sorted sets. |
 | Previews | Text, JSON and hex views, with support for Python dictionaries and lists. |
@@ -27,7 +27,7 @@
 | Tools | Xcode Command Line Tools, Rust 1.92+ and Cargo |
 | Target | `aarch64-apple-darwin` and its Rust standard library |
 | Tested build | macOS 27.0, Rust 1.100.1 and Cargo 1.100.1 |
-| Server | Tested with Redis® 7.2.7 in standalone mode over TCP |
+| Server | Tested with standalone Redis® 7.2.7 over plain TCP and TLS |
 
 **Build and launch** (from the project root)
 
@@ -40,7 +40,8 @@ Local builds are signed ad hoc and are not notarized by Apple.
 
 ## Limitations and data safety
 
-- Connections are limited to standalone servers over plain TCP on trusted networks. TLS, SSH tunnels, Sentinel discovery and cluster routing are unsupported.
+- TLS verifies the server certificate and hostname using macOS trust settings. Plain TCP sends passwords and data unencrypted.
+- Standalone servers only. Client certificates, SSH tunnels, Sentinel discovery and cluster routing are unsupported.
 - Redis® Stream entries cannot be viewed or edited.
 - **Writes modify the target database directly. Clearing a database permanently deletes all keys in the selected logical database, regardless of the search filter.**
 

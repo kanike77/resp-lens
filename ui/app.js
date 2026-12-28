@@ -158,6 +158,14 @@ document.addEventListener('pointerdown',event=>{
   if(!$('metricsPanel').hidden && !event.target.closest('#metrics')) showMetricsPanel(false);
 });
 
+function transportHint(tls) {
+  return tls?'TLS 加密，校验服务器证书和主机名。':'明文 TCP，密码和数据均未加密。';
+}
+function showTransport(element,tls) {
+  element.classList.toggle('tls',tls);
+  element.textContent=transportHint(tls);
+}
+
 // 树的键盘焦点可以移到别的连接，当前详情、指标和搜索必须指向同一来源。
 function syncContext() {
   let owner=valueKey ? activeDb : selected;
@@ -179,6 +187,13 @@ function syncContext() {
     $('location').dataset.color=node.color;
     $('connectionDot').classList.toggle('offline',!connected);
     $('connectionDot').title=connected?'已连接':'未连接';
+    const tls=node.profile.tls, transport=$('transport');
+    const mode=tls?'TLS':'明文 TCP';
+    if(transport.textContent!==mode) {
+      transport.textContent=mode;
+      transport.title=transportHint(tls);
+      transport.classList.toggle('tls',tls);
+    }
     $('currentDb').hidden=!db;
     const label=db ? db.name+(db.note?' · '+db.note:'') : '';
     if($('connectionName').textContent!==node.name) {
@@ -442,7 +457,7 @@ async function loadProfiles() {
 }
 let passwordTarget=null;
 async function connectTemporary(n) {
-  const {id,host,port,username}=n.profile;
+  const {id,host,port,tls,username}=n.profile;
   const dialog=$('passwordDialog'), input=$('sessionPassword');
   const submitting=passwordTarget===n;
   n.busy=true;
@@ -453,7 +468,7 @@ async function connectTemporary(n) {
   render();
   try {
     // 首次打开时先用后端已有的临时密码，断开后才需要再次输入。
-    const pending=call('connect_temporary',{profile:id,host,port,username,password:submitting?input.value:null});
+    const pending=call('connect_temporary',{profile:id,host,port,tls,username,password:submitting?input.value:null});
     if(submitting) input.value='';
     if(await pending) {
       if(submitting) dialog.close();
@@ -461,6 +476,7 @@ async function connectTemporary(n) {
     }
     if(selected===n && !document.querySelector('dialog[open]')) {
       passwordTarget=n;
+      showTransport($('sessionTransport'),tls);
       $('passwordTarget').textContent=n.name+'\n'+(username?username+'@':'')+host+':'+port;
       $('passwordError').textContent='';
       dialog.showModal();
@@ -1482,7 +1498,7 @@ function updatePasswordOptions() {
   const remember=$('rememberPassword'), clear=$('clearPassword').checked;
   const protectedProfile=profile?.authenticated || profile?.prompt_password;
   const changed=protectedProfile && (host.value.trim()!==profile.host ||
-    Number(port.value)!==profile.port || username.value!==profile.username);
+    Number(port.value)!==profile.port || $('tls').checked!==profile.tls || username.value!==profile.username);
   const removing=profile?.authenticated && (clear || !remember.checked);
   remember.disabled=clear;
   password.disabled=clear;
@@ -1491,8 +1507,8 @@ function updatePasswordOptions() {
     removing?'留空则连接时询问':protectedProfile?'留空不更改密码':'可选';
   const hint=$('passwordHint'), reenter=changed && !clear && !password.value;
   hint.classList.toggle('warning',!!(removing || reenter));
-  hint.textContent=removing?'保存后将从 macOS 钥匙串移除原密码。':
-    clear?'此连接将不使用密码。':reenter?'地址或用户名已更改，请重新输入密码。':
+  hint.textContent=reenter?'连接信息已更改，请重新输入密码。'+(removing?'保存后将移除钥匙串原密码。':''):
+    removing?'保存后将从 macOS 钥匙串移除原密码。':clear?'此连接将不使用密码。':
     remember.checked?'密码保存在 macOS 钥匙串。':'密码仅用于本次连接，断开后自动清除。';
 }
 function profileDialog(n=null) {
@@ -1506,6 +1522,8 @@ function profileDialog(n=null) {
   $('formError').textContent='';
   $('clearPasswordRow').hidden=!(profile?.authenticated || profile?.prompt_password);
   $('rememberPassword').checked=!!profile?.authenticated;
+  $('tls').checked=!!profile?.tls;
+  showTransport($('transportHint'),$('tls').checked);
   if(profile) for(const field of ['name','host','port','username']) {
     form.elements[field].value=profile[field];
   }
@@ -1515,6 +1533,12 @@ function profileDialog(n=null) {
 $('add').onclick=$('startConnection').onclick=()=>profileDialog();
 $('startSearch').onclick=()=>{ $('pattern').focus(); $('pattern').select(); };
 $('rememberPassword').onchange=updatePasswordOptions;
+$('tls').onchange=ev=>{
+  // 切到明文时不携带输入框中已有的密码。
+  if(!ev.target.checked) $('profileForm').elements.password.value='';
+  showTransport($('transportHint'),ev.target.checked);
+  updatePasswordOptions();
+};
 $('profileForm').elements.password.oninput=updatePasswordOptions;
 $('clearPassword').onchange=ev=>{
   if(ev.target.checked) $('profileForm').elements.password.value='';
@@ -1540,6 +1564,7 @@ $('profileForm').onsubmit=async ev=>{
   const form=ev.target;
   const data=Object.fromEntries(new FormData(form));
   data.port=Number(data.port);
+  data.tls=$('tls').checked;
   const n=editingProfile, clearPassword=$('clearPassword').checked;
   data.remember_password=$('rememberPassword').checked;
   const hasTemporary=n?.profile.prompt_password && (n.hasSession || n.pendingPassword);

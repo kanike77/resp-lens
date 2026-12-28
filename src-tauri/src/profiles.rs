@@ -14,6 +14,9 @@ pub struct Profile {
     pub name: String,
     pub host: String,
     pub port: u16,
+    // 旧配置没有此字段，继续使用原来的明文 TCP 连接。
+    #[serde(default)]
+    pub tls: bool,
     pub username: String,
     pub pattern: String,
     pub separator: String,
@@ -33,7 +36,7 @@ pub struct Profile {
 
 #[derive(Deserialize)]
 pub struct Input {
-    pub name: String, pub host: String, pub port: u16,
+    pub name: String, pub host: String, pub port: u16, pub tls: bool,
     #[serde(default)] pub username: String,
     #[serde(default)] pub password: String,
     pub remember_password: bool,
@@ -60,12 +63,12 @@ fn clean_staged(entry: Option<keyring::Entry>, error: String) -> String {
 impl Profile {
     fn credential_id(&self) -> &str { self.credential_id.as_deref().unwrap_or(&self.id) }
 
-    fn same_target(&self, host: &str, port: u16, username: &str) -> bool {
-        self.host == host && self.port == port && self.username == username
+    fn same_target(&self, host: &str, port: u16, tls: bool, username: &str) -> bool {
+        self.host == host && self.port == port && self.tls == tls && self.username == username
     }
 
     fn matches_address(&self, other: &Self) -> bool {
-        self.name == other.name && self.same_target(&other.host, other.port, &other.username)
+        self.name == other.name && self.same_target(&other.host, other.port, other.tls, &other.username)
     }
 
     fn validate_address(&self) -> Result<()> {
@@ -126,17 +129,17 @@ impl Profiles {
     pub fn add(&mut self, data: Input) -> Result<bool> {
         let temporary = !data.remember_password && !data.password.is_empty();
         self.insert(Profile { id: Uuid::new_v4().to_string(), name: data.name.trim().into(),
-            host: data.host.trim().into(), port: data.port, username: data.username, pattern: "*".into(),
+            host: data.host.trim().into(), port: data.port, tls: data.tls, username: data.username, pattern: "*".into(),
             separator: ":".into(), connect_ms: 5000, execute_ms: 10000,
             authenticated: data.remember_password && !data.password.is_empty(), credential_id: None,
             prompt_password: temporary, session_password: temporary.then(|| Arc::from(data.password.as_str())) },
             &data.password)
     }
 
-    pub fn prepare_session(&mut self, id: &str, host: &str, port: u16, username: &str,
+    pub fn prepare_session(&mut self, id: &str, host: &str, port: u16, tls: bool, username: &str,
                            password: Option<String>) -> Result<bool> {
         let profile = self.rows.iter_mut().find(|p| p.id == id).ok_or("连接不存在")?;
-        if !profile.prompt_password || !profile.same_target(host, port, username) {
+        if !profile.prompt_password || !profile.same_target(host, port, tls, username) {
             return Err("连接配置已更改，请重新打开连接".into());
         }
         if let Some(value) = password {
@@ -162,6 +165,7 @@ impl Profiles {
         profile.name = data.name.trim().to_owned();
         profile.host = data.host.trim().to_owned();
         profile.port = data.port;
+        profile.tls = data.tls;
         profile.username = data.username;
         profile.validate_address()?;
         if self.rows.iter().any(|p| p.id != id && p.matches_address(&profile)) {
@@ -170,10 +174,10 @@ impl Profiles {
 
         let entered = !data.password.is_empty();
         let protected = previous.authenticated || previous.prompt_password;
-        // 只有目标和账号都不变时才允许留空沿用密码。改名、改颜色不影响凭据。
+        // 切换传输方式也要重新确认凭据，避免把 TLS 连接的密码直接用于明文 TCP。
         if protected && !clear_password && !entered {
-            if !previous.same_target(&profile.host, profile.port, &profile.username) {
-                return Err("地址或用户名已更改，请重新输入密码或选择无需密码".into());
+            if !previous.same_target(&profile.host, profile.port, profile.tls, &profile.username) {
+                return Err("连接地址、传输方式或用户名已更改，请重新输入密码或选择无需密码".into());
             }
             if previous.prompt_password && data.remember_password {
                 return Err("请输入要存入钥匙串的密码".into());

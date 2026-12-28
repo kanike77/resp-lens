@@ -109,6 +109,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     </div>
     <div id="location" hidden>
       <i id="connectionDot"></i><span id="connectionName"></span>
+      <span id="transport"></span>
       <span id="currentDb" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-chevron-right"></use></svg><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-db"></use></svg><span id="databaseName"></span></span>
     </div>
     <div id="metrics" role="group" aria-label="当前 Redis 连接指标" hidden>
@@ -222,18 +223,22 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
   <dialog id="dialog" aria-labelledby="dialogTitle">
     <form id="profileForm">
       <h2 id="dialogTitle">新建连接</h2>
-      <label>连接名称<input name="name" required autofocus></label>
-      <label>连接标识色<select id="profileColor">
-        <option value="">默认</option><option value="red">红色</option><option value="orange">橙色</option>
-        <option value="green">绿色</option><option value="blue">蓝色</option><option value="purple">紫色</option>
-      </select></label>
       <div class="address">
+        <label>连接名称<input name="name" required autofocus></label>
+        <label>标识色<select id="profileColor">
+          <option value="">默认</option><option value="red">红色</option><option value="orange">橙色</option>
+          <option value="green">绿色</option><option value="blue">蓝色</option><option value="purple">紫色</option>
+        </select></label>
         <label>主机<input name="host" required spellcheck="false"></label>
         <label>端口<input name="port" type="number" value="6379" min="1" max="65535" required></label>
       </div>
+      <div class="connection-options transport-options">
+        <label><input id="tls" type="checkbox" aria-describedby="transportHint">启用 TLS</label>
+        <p id="transportHint" class="transport-hint" role="status"></p>
+      </div>
       <label>用户名<input name="username" autocomplete="off" spellcheck="false"></label>
       <label>密码<input name="password" type="password" autocomplete="new-password" aria-describedby="passwordHint"></label>
-      <div class="password-options">
+      <div class="connection-options">
         <label><input id="rememberPassword" type="checkbox" aria-describedby="passwordHint">记住密码</label>
         <label id="clearPasswordRow" hidden><input id="clearPassword" type="checkbox">无需密码</label>
       </div>
@@ -242,10 +247,11 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       <div class="actions"><button id="cancel" type="button">取消</button><button class="primary">保存</button></div>
     </form>
   </dialog>
-  <dialog id="passwordDialog" aria-labelledby="passwordTitle" aria-describedby="passwordTarget">
+  <dialog id="passwordDialog" aria-labelledby="passwordTitle" aria-describedby="passwordTarget sessionTransport">
     <form id="passwordForm">
       <h2 id="passwordTitle">输入连接密码</h2>
       <p id="passwordTarget"></p>
+      <p id="sessionTransport" class="transport-hint"></p>
       <label>密码<input id="sessionPassword" type="password" autocomplete="off" required autofocus></label>
       <p class="password-note">仅用于本次连接，断开后自动清除。</p>
       <output id="passwordError" role="status"></output>

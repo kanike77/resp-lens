@@ -46,7 +46,14 @@ impl App {
                 profile.password()?
             };
             let info = ConnectionInfo {
-                addr: ConnectionAddr::Tcp(profile.host, profile.port),
+                // 使用 macOS 的信任设置校验服务端证书和主机名，握手失败时不回退到明文。
+                addr: if profile.tls {
+                    ConnectionAddr::TcpTls {
+                        host: profile.host, port: profile.port, insecure: false, tls_params: None,
+                    }
+                } else {
+                    ConnectionAddr::Tcp(profile.host, profile.port)
+                },
                 redis: RedisConnectionInfo {
                     db: i64::from(id.db), username: Some(profile.username).filter(|v| !v.is_empty()),
                     password, ..Default::default()
@@ -59,6 +66,14 @@ impl App {
                 .get_multiplexed_async_connection_with_config(&config).await.map_err(|e| {
                     if e.kind() == redis::ErrorKind::AuthenticationFailed {
                         "认证失败，请检查用户名和密码".to_owned()
+                    } else if profile.tls && e.is_io_error() {
+                        if let Some(reason) = e.detail() {
+                            format!("TLS 握手失败，请检查证书和主机名。{reason}")
+                        } else if e.is_timeout() {
+                            "TLS 连接超时，请检查地址、端口和 TLS 设置".to_owned()
+                        } else {
+                            format!("TLS 连接失败：{e}")
+                        }
                     } else { e.to_string() }
                 })
         }).await?;
@@ -110,10 +125,10 @@ fn disconnect(state: State<'_,App>, profile: String) -> Result<()> {
 }
 
 #[tauri::command]
-async fn connect_temporary(state: State<'_,App>, profile: String, host: String, port: u16,
+async fn connect_temporary(state: State<'_,App>, profile: String, host: String, port: u16, tls: bool,
                            username: String, password: Option<String>) -> Result<bool> {
     let ready = state.profiles.lock().map_err(|_| "配置不可用")?
-        .prepare_session(&profile, &host, port, &username, password)?;
+        .prepare_session(&profile, &host, port, tls, &username, password)?;
     if !ready { return Ok(false); }
     // 先建立一次连接，避免数据库列表和计数请求各尝试一次错误密码。
     if let Err(error) = state.session(&browser(profile.clone(), 0)).await {
