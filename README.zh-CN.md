@@ -4,7 +4,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/queue-dark.png">
-  <img src="docs/images/queue-light.png" width="100%" alt="orders:pending 列表中的 4 条订单，选中订单的 Python 字典原文及 JSON 预览">
+  <img src="docs/images/queue-light.png" width="100%" alt="通过 TLS 连接查看 orders:pending 列表，将选中的 Python 字典预览为 JSON">
 </picture>
 <p align="center">示例数据 · <a href="docs/images/queue-light.png">浅色</a> · <a href="docs/images/queue-dark.png">深色</a> · <a href="docs/images/search.png">跨库搜索</a> · <a href="docs/images/welcome.png">首次启动</a></p>
 
@@ -23,7 +23,8 @@
 
 | 项&nbsp;目 | 环境 |
 | --- | --- |
-| 平台 | macOS（Apple 芯片，ARM64） |
+| 平台 | macOS 11.0+（Apple 芯片，ARM64） |
+| 系统 WebKit | 对话框需要 Safari 15.4+，窄窗口自适应布局需要 Safari 16+ |
 | 工具 | Xcode 命令行工具、Rust 1.92+、Cargo |
 | 目标 | `aarch64-apple-darwin` 及对应 Rust 标准库 |
 | 构建实测 | macOS 27.0、Rust 1.100.1、Cargo 1.100.1 |
@@ -42,12 +43,13 @@ open "build/RESP Lens.app"
 
 - TLS 按 macOS 信任设置校验服务器证书和主机名。明文 TCP 不加密密码和数据。
 - 仅支持直连单机实例。不支持客户端证书、SSH 隧道、Sentinel 发现或集群路由。
+- 数据库列表、实例指标和编辑功能受 [Redis 账号权限](SECURITY.zh-CN.md#redis-账号权限)限制。
 - 暂不支持查看或编辑 Redis® Stream 条目。
 - **写操作直接修改目标数据库。清空数据库会删除当前逻辑库的全部键，不受搜索条件限制，且无法撤销。**
 
 ## 项目与许可
 
-[v0.1.0 版本说明（未发布）](docs/releases/v0.1.0.zh-CN.md) · [贡献指南](CONTRIBUTING.md) · [安全说明](SECURITY.md) · [MIT 许可证](LICENSE) · [第三方许可与署名](THIRD_PARTY_NOTICES.txt)
+[v0.1.0 版本说明（未发布）](docs/releases/v0.1.0.zh-CN.md) · [贡献指南](CONTRIBUTING.md) · [安全说明](SECURITY.zh-CN.md) · [MIT 许可证](LICENSE) · [第三方许可与署名](THIRD_PARTY_NOTICES.txt)
 
 RESP Lens 为独立开发的客户端，未经 Redis Ltd. 背书、支持或认证。Redis 是 Redis Ltd. 的注册商标，相关权利归 Redis Ltd. 所有。
 

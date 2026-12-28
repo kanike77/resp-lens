@@ -1545,8 +1545,15 @@ $('clearPassword').onchange=ev=>{
   $('rememberPassword').checked=!ev.target.checked && !!editingProfile?.profile.authenticated;
   updatePasswordOptions();
 };
+// 在粘贴前拦截连接串，避免凭据出现在明文输入框中，也保留原主机和密码。
+$('profileForm').elements.host.onpaste=ev=>{
+  if(!/[/@?#]/.test(ev.clipboardData.getData('text/plain'))) return;
+  ev.preventDefault();
+  $('formError').textContent='主机仅支持主机名或 IP 地址，请单独填写用户名和密码。';
+};
 for(const field of ['host','port','username']) {
   $('profileForm').elements[field].oninput=()=>{
+    if(field==='host') $('formError').textContent='';
     const profile=editingProfile?.profile;
     if(profile?.authenticated || profile?.prompt_password) $('profileForm').elements.password.value='';
     updatePasswordOptions();
@@ -1601,9 +1608,18 @@ $('profileForm').onsubmit=async ev=>{
   } catch(e) {$('formError').textContent=String(e);}
   finally {savingProfile=false;submit.disabled=false;$('cancel').disabled=false;}
 };
-// 连接列表返回前不闪现空侧栏，加载失败时保留状态栏中的具体错误。
-loadProfiles().then(()=>say(profiles.size?'选择连接以打开数据库':'新建连接以浏览数据库'))
-  .catch(say).finally(()=>document.body.classList.remove('opening'));
+// 系统 WebKit 可独立更新。缺少原生对话框时直接说明要求，避免显示无法使用的连接入口。
+if(typeof $('dialog').showModal!=='function') {
+  const guide=$('startGuide');
+  guide.replaceChildren(guide.querySelector('img'),guide.querySelector('h1'),
+    element('p','系统 WebKit 不支持连接对话框，请将 Safari 更新至 15.4 或更高版本。'));
+  document.querySelectorAll('dialog').forEach(dialog=>{dialog.hidden=true;});
+  document.body.classList.replace('opening','welcome');
+} else {
+  // 连接列表返回前不闪现空侧栏，加载失败时保留状态栏中的具体错误。
+  loadProfiles().then(()=>say(profiles.size?'选择连接以打开数据库':'新建连接以浏览数据库'))
+    .catch(say).finally(()=>document.body.classList.remove('opening'));
+}
 
 // 编辑器保留 Redis 的原始字节快照；格式化视图只用于展示。
 let mutation=null;

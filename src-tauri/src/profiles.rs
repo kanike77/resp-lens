@@ -75,6 +75,10 @@ impl Profile {
         if self.name.trim().is_empty() || self.host.trim().is_empty() || self.port == 0 {
             return Err("连接名称、地址或端口无效".into());
         }
+        // 主机名按明文保存。拒绝 URI、用户信息和查询参数，保留 IPv6 地址中的冒号。
+        if self.host.contains(['/', '@', '?', '#']) {
+            return Err("主机仅支持主机名或 IP 地址，请单独填写用户名和密码。".into());
+        }
         Ok(())
     }
 

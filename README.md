@@ -4,7 +4,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/queue-dark.png">
-  <img src="docs/images/queue-light.png" width="100%" alt="Four orders in the orders:pending list with the selected Python dictionary previewed as JSON">
+  <img src="docs/images/queue-light.png" width="100%" alt="The orders:pending list over TLS, with a Python dictionary previewed as JSON">
 </picture>
 <p align="center">Sample data · <a href="docs/images/queue-light.png">Light</a> · <a href="docs/images/queue-dark.png">Dark</a> · <a href="docs/images/search.png">Search</a> · <a href="docs/images/welcome.png">First launch</a></p>
 
@@ -23,7 +23,8 @@
 
 | Item | Environment |
 | --- | --- |
-| Platform | macOS on Apple silicon (ARM64) |
+| Platform | macOS 11.0+ on Apple silicon (ARM64) |
+| System WebKit | Safari 15.4+ for dialogs, Safari 16+ for compact layouts |
 | Tools | Xcode Command Line Tools, Rust 1.92+ and Cargo |
 | Target | `aarch64-apple-darwin` and its Rust standard library |
 | Tested build | macOS 27.0, Rust 1.100.1 and Cargo 1.100.1 |
@@ -42,6 +43,7 @@ Local builds are signed ad hoc and are not notarized by Apple.
 
 - TLS verifies the server certificate and hostname using macOS trust settings. Plain TCP sends passwords and data unencrypted.
 - Standalone servers only. Client certificates, SSH tunnels, Sentinel discovery and cluster routing are unsupported.
+- [Redis permissions](SECURITY.md#redis-permissions) affect database discovery, metrics and editing.
 - Redis® Stream entries cannot be viewed or edited.
 - **Writes modify the target database directly. Clearing a database permanently deletes all keys in the selected logical database, regardless of the search filter.**
 

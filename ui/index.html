@@ -229,7 +229,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           <option value="">默认</option><option value="red">红色</option><option value="orange">橙色</option>
           <option value="green">绿色</option><option value="blue">蓝色</option><option value="purple">紫色</option>
         </select></label>
-        <label>主机<input name="host" required spellcheck="false"></label>
+        <label>主机<input name="host" required autocomplete="off" spellcheck="false" placeholder="主机名或 IP 地址" aria-describedby="formError"></label>
         <label>端口<input name="port" type="number" value="6379" min="1" max="65535" required></label>
       </div>
       <div class="connection-options transport-options">
