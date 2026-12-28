@@ -67,15 +67,16 @@ function createValuePreview() {
     lineObserver?.disconnect();
     lineObserver=null;
   }
-  function showLines(lines,json) {
+  function showLines(length,lineAt,json) {
     stopDrawingLines();
     function draw(start,end) {
       const content=document.createDocumentFragment();
       for(let i=start;i<end;i++) {
         const block=element('div',''), code=element('code','');
         block.className='line';
-        if(json) colorize(code,lines[i]);
-        else code.textContent=lines[i];
+        const line=lineAt(i);
+        if(json) colorize(code,line);
+        else code.textContent=line;
         block.append(element('span',i+1),code);
         content.append(block);
       }
@@ -83,8 +84,8 @@ function createValuePreview() {
     }
     // 短预览直接显示。长预览只为首屏及滚动位置附近的块创建行号和高亮节点。
     const pageSize=64;
-    if(lines.length<=pageSize*2) {
-      body.replaceChildren(draw(0,lines.length));
+    if(length<=pageSize*2) {
+      body.replaceChildren(draw(0,length));
       return;
     }
     lineObserver=new IntersectionObserver((entries,observer)=>{
@@ -93,7 +94,7 @@ function createValuePreview() {
       const top=body.getBoundingClientRect().top;
       for(const {target,isIntersecting,boundingClientRect:rect} of entries) {
         if(isIntersecting && !target.firstChild) {
-          target.append(draw(target.start,Math.min(lines.length,target.start+pageSize)));
+          target.append(draw(target.start,Math.min(length,target.start+pageSize)));
           // 反向滚动时，上方刚排版的长行可能折行，保持当前阅读位置。
           if(rect.bottom<=top) body.scrollTop+=target.offsetHeight-rect.height;
         } else if(!isIntersecting && target.firstChild && rect.height) {
@@ -104,11 +105,11 @@ function createValuePreview() {
       }
     },{root:body,rootMargin:'600px 0px'});
     const content=document.createDocumentFragment();
-    for(let start=0;start<lines.length;start+=pageSize) {
+    for(let start=0;start<length;start+=pageSize) {
       const page=element('div','');
       page.className='line-page';
       page.start=start;
-      page.style.setProperty('--rows',Math.min(pageSize,lines.length-start));
+      page.style.setProperty('--rows',Math.min(pageSize,length-start));
       if(start===0) page.append(draw(0,pageSize));
       content.append(page);
       lineObserver.observe(page);
@@ -124,49 +125,114 @@ function createValuePreview() {
   function originalText() {
     return valueKind==='string' ? valueRows.map(row=>row[0]).join('') : valueRows[selected][valueColumn()];
   }
+
+  const loadEntry=$('loadEntry');
+  let pending=null, summary=null;
+  // 只保留所选行的完整值。切换后恢复摘要，避免逐条浏览时累积原文和 HEX。
+  function releaseEntry() {
+    pending=null;
+    if(summary && valueDeferred[selected]===summary.item) {
+      valueRows[selected]=summary.cells;
+      valueRawRows[selected]=[];
+    }
+    summary=null;
+    loadEntry.hidden=true;
+  }
+  async function loadSelected() {
+    const item=valueDeferred[selected];
+    if(!item?.loadable || pending || summary) return;
+    const request={};
+    pending=request;
+    loadEntry.hidden=true;
+    $('formatNote').textContent='正在读取完整值…';
+    try {
+      const page=await call('inspect',{profile:activeDb.profile.id,db:activeDb.db,key:valueKey.hex,
+        cursor:item.cursor,detail:{kind:valueKind,stamp:item.stamp}});
+      if(pending!==request) return;
+      if(!page) throw new Error('该键已删除或过期，请刷新。');
+      summary={item,cells:valueRows[selected]};
+      valueRows[selected]=page.rows[0];
+      valueRawRows[selected]=page.rawRows[0];
+      if(!collapsed) paintPreview();
+    } catch(error) {
+      if(pending===request) {
+        $('formatNote').textContent=error.message || String(error);
+        loadEntry.hidden=false;
+      }
+    } finally {
+      if(pending===request) pending=null;
+    }
+  }
+  loadEntry.onclick=loadSelected;
+
   function paintPreview() {
     const string=valueKind==='string', partial=string && valueHasMore;
     const column=valueColumn(), title=$('previewTitle');
-    const binary=string ? valueRows.some((_,i)=>binaryCell(i,0)) : binaryCell(selected,column);
-    const binaryField=valueKind==='hash' && binaryCell(selected,0);
     title.hidden=string;
     title.textContent=valueKind==='list'?'索引 '+valueRows[selected][0]:
       valueKind==='hash'?'字段 '+valueRows[selected][0]:'成员 '+(selected+1);
     title.title=title.textContent;
+    const item=valueDeferred[selected];
+    if(item && !summary) {
+      stopDrawingLines();
+      for(const button of buttons) {
+        button.disabled=true;
+        button.setAttribute('aria-pressed',false);
+      }
+      $('copyValue').disabled=$('editValue').disabled=$('valueMenu').disabled=true;
+      $('copyValue').title=$('editValue').title='仅显示摘要，无法操作原值';
+      $('encoding').textContent='单项 '+formatMemory(item.bytes);
+      $('formatNote').textContent=item.loadable?'当前仅显示摘要，加载完整值后可操作。':'单项超过 8 MiB，仅显示摘要。';
+      loadEntry.hidden=!item.loadable || !!pending;
+      body.replaceChildren(element('code',valueRows[selected][column]));
+      if(item.bytes<=64*1024) void loadSelected();
+      return;
+    }
+    loadEntry.hidden=true;
+    const binary=string ? valueRows.some((_,i)=>binaryCell(i,0)) : binaryCell(selected,column);
+    const binaryField=valueKind==='hash' && binaryCell(selected,0);
+    const limited=string && stringAtLimit();
     $('copyValue').disabled=partial || binary;
     $('copyValue').title=partial?'加载完整字符串后复制':binary?'二进制值无法复制为文本':'复制原始值';
-    $('editValue').disabled=binary || binaryField;
-    $('editValue').title=$('editValue').disabled?'非 UTF-8 数据无法用文本编辑器修改':'编辑原始值';
+    $('editValue').disabled=binary || binaryField || limited;
+    $('editValue').title=limited?'超出编辑大小限制':$('editValue').disabled?'非 UTF-8 数据无法用文本编辑器修改':'编辑原始值';
     $('valueMenu').disabled=false;
 
-    let format=binary?'hex':preferred, note='', lines;
+    let format=binary?'hex':preferred, note='', length, lineAt;
     if(format==='hex') {
       // HEX 使用 Redis 原始字节，包括跨页字符串，不能对显示文本重新编码。
       const raw=string?valueRawRows.map(row=>row[0]).join(''):valueRawRows[selected][column];
-      lines=[];
-      for(let i=0;i<raw.length;i+=32) lines.push(raw.slice(i,i+32).match(/../g).join(' '));
-      if(!lines.length) lines.push('');
+      // 与虚拟行同步生成 HEX，未进入视口的行不拆字节、不创建文本。
+      length=Math.max(1,Math.ceil(raw.length/32));
+      lineAt=i=>raw.slice(i*32,i*32+32).match(/../g)?.join(' ') ?? '';
       if(binary) note='非 UTF-8 数据，已按原始字节显示。';
     } else {
       let text=originalText();
-      if(!partial && (!format || format==='json')) {
+      if(!partial && ((!format && text.length<=256*1024) || format==='json') && text.length<=1024*1024) {
         try {text=prettyJson(text);format='json';}
-        catch {
-          if(format==='json') note='无法识别为 JSON、Python 字典或列表，已显示原文。';
+        catch(error) {
+          if(error instanceof RangeError) note='格式化内容过大，已显示原文。';
+          else if(format==='json') note='无法识别为 JSON、Python 字典或列表，已显示原文。';
           format='string';
         }
-      } else format='string';
-      lines=text.split(/\r\n?|\n/);
+      } else {
+        if(format==='json' && !partial) note='内容过大，已显示原文。';
+        format='string';
+      }
+      const lines=text.split(/\r\n?|\n/);
+      length=lines.length;
+      lineAt=i=>lines[i];
     }
     if(partial) note='当前仅显示已读取的部分，加载完整字符串后可查看 JSON 和复制值。';
+    if(limited) note='字符串超过 8 MiB，仅预览已读取的部分，不能复制或编辑。';
     $('formatNote').textContent=note;
     for(const button of buttons) {
       const mode=button.dataset.format;
       button.setAttribute('aria-pressed',mode===format);
       button.disabled=(binary && mode!=='hex') || (partial && mode==='json');
     }
-    showLines(lines,format==='json');
-    const size=string?lines.length.toLocaleString()+' 行':(valueRawRows[selected][column].length/2).toLocaleString()+' 字节';
+    showLines(length,lineAt,format==='json');
+    const size=string?length.toLocaleString()+' 行':(valueRawRows[selected][column].length/2).toLocaleString()+' 字节';
     $('encoding').textContent=(binary?'二进制':'UTF-8')+'  ·  '+size;
   }
 
@@ -193,6 +259,7 @@ function createValuePreview() {
   function select(index) {
     if(index<0 || index>=valueRows.length || index===selected) return;
     $('value-row-'+selected)?.setAttribute('aria-selected',false);
+    releaseEntry();
     selected=index;
     const top=index*rowHeight;
     if(top<list.scrollTop) list.scrollTop=top;
@@ -226,6 +293,7 @@ function createValuePreview() {
   $('valueMenu').onclick=event=>openValueMenu(event.currentTarget,selected);
 
   function reset(restoredFormat) {
+    releaseEntry();
     selected=-1;
     preferred=restoredFormat;
     setCollapsed(false);

@@ -1,4 +1,4 @@
-use crate::{browser, profiles::Result, App};
+use crate::{browser, App, Result};
 use serde::Serialize;
 use tauri::State;
 

@@ -45,6 +45,7 @@ Local builds are signed ad hoc and are not notarized by Apple.
 - Standalone servers only. Client certificates, SSH tunnels, Sentinel discovery and cluster routing are unsupported.
 - [Redis permissions](SECURITY.md#redis-permissions) affect database discovery, metrics and editing.
 - Redis® Stream entries cannot be viewed or edited.
+- Full previews are limited to 8 MiB per string or collection entry. Larger strings show a partial preview and larger entries show a summary.
 - **Writes modify the target database directly. Clearing a database permanently deletes all keys in the selected logical database, regardless of the search filter.**
 
 ## Project and license

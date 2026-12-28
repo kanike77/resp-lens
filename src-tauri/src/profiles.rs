@@ -61,6 +61,17 @@ fn clean_staged(entry: Option<keyring::Entry>, error: String) -> String {
 }
 
 impl Profile {
+    // 测试与新建使用同一份地址、认证方式和超时配置。构造时不访问钥匙串或磁盘。
+    pub fn from_input(data: Input) -> (Self, String) {
+        let temporary = !data.remember_password && !data.password.is_empty();
+        let profile = Self { id: Uuid::new_v4().to_string(), name: data.name.trim().into(),
+            host: data.host.trim().into(), port: data.port, tls: data.tls, username: data.username, pattern: "*".into(),
+            separator: ":".into(), connect_ms: 5000, execute_ms: 10000,
+            authenticated: data.remember_password && !data.password.is_empty(), credential_id: None,
+            prompt_password: temporary, session_password: temporary.then(|| Arc::from(data.password.as_str())) };
+        (profile, data.password)
+    }
+
     fn credential_id(&self) -> &str { self.credential_id.as_deref().unwrap_or(&self.id) }
 
     fn same_target(&self, host: &str, port: u16, tls: bool, username: &str) -> bool {
@@ -71,13 +82,22 @@ impl Profile {
         self.name == other.name && self.same_target(&other.host, other.port, other.tls, &other.username)
     }
 
-    fn validate_address(&self) -> Result<()> {
-        if self.name.trim().is_empty() || self.host.trim().is_empty() || self.port == 0 {
-            return Err("连接名称、地址或端口无效".into());
+    fn validate_address(&self, has_password: bool) -> Result<()> {
+        if self.name.is_empty() { return Err("请输入连接名称".into()); }
+        self.validate_target(has_password)
+    }
+
+    pub fn validate_target(&self, has_password: bool) -> Result<()> {
+        if self.host.trim().is_empty() || self.port == 0 {
+            return Err("连接地址或端口无效".into());
         }
         // 主机名按明文保存。拒绝 URI、用户信息和查询参数，保留 IPv6 地址中的冒号。
         if self.host.contains(['/', '@', '?', '#']) {
             return Err("主机仅支持主机名或 IP 地址，请单独填写用户名和密码。".into());
+        }
+        // Redis 客户端在没有密码时会跳过 AUTH，不能静默改用默认账号。
+        if !self.username.is_empty() && !has_password {
+            return Err("指定用户名后需要密码。免密连接请清空用户名。".into());
         }
         Ok(())
     }
@@ -117,7 +137,7 @@ impl Profiles {
     }
 
     fn insert(&mut self, profile: Profile, password: &str) -> Result<bool> {
-        profile.validate_address()?;
+        profile.validate_address(!password.is_empty())?;
         if self.rows.iter().any(|p| p.matches_address(&profile)) { return Ok(false); }
         let mut rows = self.rows.clone();
         rows.push(profile.clone());
@@ -131,13 +151,8 @@ impl Profiles {
     }
 
     pub fn add(&mut self, data: Input) -> Result<bool> {
-        let temporary = !data.remember_password && !data.password.is_empty();
-        self.insert(Profile { id: Uuid::new_v4().to_string(), name: data.name.trim().into(),
-            host: data.host.trim().into(), port: data.port, tls: data.tls, username: data.username, pattern: "*".into(),
-            separator: ":".into(), connect_ms: 5000, execute_ms: 10000,
-            authenticated: data.remember_password && !data.password.is_empty(), credential_id: None,
-            prompt_password: temporary, session_password: temporary.then(|| Arc::from(data.password.as_str())) },
-            &data.password)
+        let (profile, password) = Profile::from_input(data);
+        self.insert(profile, &password)
     }
 
     pub fn prepare_session(&mut self, id: &str, host: &str, port: u16, tls: bool, username: &str,
@@ -171,13 +186,13 @@ impl Profiles {
         profile.port = data.port;
         profile.tls = data.tls;
         profile.username = data.username;
-        profile.validate_address()?;
+        let entered = !data.password.is_empty();
+        let protected = previous.authenticated || previous.prompt_password;
+        profile.validate_address(entered || (protected && !clear_password))?;
         if self.rows.iter().any(|p| p.id != id && p.matches_address(&profile)) {
             return Err("同名连接已存在".into());
         }
 
-        let entered = !data.password.is_empty();
-        let protected = previous.authenticated || previous.prompt_password;
         // 切换传输方式也要重新确认凭据，避免把 TLS 连接的密码直接用于明文 TCP。
         if protected && !clear_password && !entered {
             if !previous.same_target(&profile.host, profile.port, profile.tls, &profile.username) {

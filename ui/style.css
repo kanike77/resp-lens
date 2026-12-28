@@ -81,6 +81,8 @@ h2, h3, p { margin: 0; }
 #location { min-width: 0; padding: 0 16px 0 var(--spacing); gap: 7px; font-weight: 560; color: #f3f6fc; }
 #connectionDot { flex: none; width: 7px; height: 7px; margin-right: 2px; border-radius: 50%; background: var(--connection-color,#67d6a7); }
 #connectionDot.offline { background: transparent; border: 1px solid #adbed3; }
+#connectionNotice { flex: none; font-size: 12px; color: #ffd294; }
+#connectionNotice.error { color: #ffacac; }
 #transport { flex: none; font-size: 11px; line-height: 18px; padding: 0 6px; border-radius: 4px; color: #ffd294; background: #efa63b1c; }
 #transport.tls { color: #90e6c4; background: #47cc971c; }
 [data-color=red] { --connection-color: #f27672; }
@@ -256,6 +258,8 @@ article[data-kind=string] #previewPanel { flex: 1; border-top: 0; }
 .tools button { padding: 0; border: 0; background: transparent; color: var(--sub); }
 .tools button:not(.icon) svg { width: 14px; height: 14px; }
 #formatNote:not(:empty) { margin: 8px var(--spacing) 0; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+#loadEntry { flex: none; align-self: flex-start; margin: 6px var(--spacing) 0; font-size: 12px; }
+#previewBody > code { display: block; padding-inline: var(--spacing); white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/var(--line-height) var(--mono); }
 #previewBody { --line-height: 23px; flex: 1; min-height: 0; overflow: auto; overflow-anchor: none; outline-offset: -2px; padding: 12px 0; }
 .line-page:empty { height: calc(var(--rows) * var(--line-height)); }
 .line { display: flex; font: 13px/var(--line-height) var(--mono); min-height: var(--line-height); }
@@ -292,6 +296,7 @@ dialog label { display: grid; gap: 5px; min-width: 0; margin: 11px 0; }
 .address { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 11px 12px; }
 .address label { margin: 0; }
 dialog .actions { justify-content: flex-end; margin-top: 16px; }
+#testResult { margin-right: auto; color: var(--str); font-size: 12px; }
 #formError:not(:empty), #passwordError:not(:empty) { display: block; color: var(--alert); margin: 10px 0; }
 .connection-options { display: flex; justify-content: space-between; }
 .connection-options label { display: flex; align-items: center; gap: 6px; margin: 0; cursor: pointer; }

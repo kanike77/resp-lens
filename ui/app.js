@@ -1,6 +1,37 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const call = (name, args = {}) => window.__TAURI__.core.invoke(name, args);
+class RequestError extends Error {
+  constructor({message,kind,uncertain}) {
+    super(message);
+    this.kind=kind;
+    this.uncertain=uncertain;
+  }
+  toString() {return this.message;}
+}
+
+// 只把当前会话实际发出的 Redis 请求用于更新状态，忽略切换、断开前的旧响应。
+async function call(name,args={}) {
+  const node=args.profile && profiles.get(args.profile);
+  const tracked=node?.hasSession && (args.db!==undefined || ['databases','counts','server_metrics'].includes(name));
+  const version=node?.version;
+  let failure;
+  try {
+    return await window.__TAURI__.core.invoke(name,args);
+  } catch(error) {
+    failure=error?.kind ? new RequestError(error) : error;
+    throw failure;
+  } finally {
+    if(tracked && node.version===version && node.hasSession && !node.busy) {
+      if(failure?.kind==='auth' || failure?.kind==='transport') node.issue=failure;
+      else if(!failure || failure.kind==='permission') node.issue=null;
+      if(name==='server_metrics') node.metricsIssue=failure;
+      if(metricsSession?.node===node) {
+        updateConnectionStatus(node,true);
+        if(node.issue) displayMetrics();
+      }
+    }
+  }
+}
 const say = (message,complete=false) => {
   const status=$('status');
   status.classList.toggle('complete',complete);
@@ -113,6 +144,7 @@ function formatMemory(bytes) {
 function scheduleMetrics() {
   clearTimeout(metricsTimer);
   const seconds=Number($('metricsInterval').value);
+  if(metricsSession?.node.issue?.kind==='auth' || metricsSession?.node.metricsIssue?.kind==='permission') return;
   if(metricsSession && !metricsSession.busy && !document.hidden && seconds>0)
     metricsTimer=setTimeout(fetchMetrics,seconds*1000);
 }
@@ -166,6 +198,20 @@ function showTransport(element,tls) {
   element.textContent=transportHint(tls);
 }
 
+function updateConnectionStatus(node,connected) {
+  const dot=$('connectionDot'), notice=$('connectionNotice');
+  const issue=node.issue;
+  const metric=connected && node.metricsIssue;
+  const label=issue ? (issue.kind==='auth'?'认证失败':connected?'连接中断':'连接失败') :
+    metric ? (metric.kind==='permission'?'无指标权限':'指标不可用') : '';
+  dot.classList.toggle('offline',!connected || !!issue);
+  dot.title=label || (connected?'已连接':'未连接');
+  notice.hidden=!label;
+  notice.textContent=label;
+  notice.title=String(issue || metric || '');
+  notice.classList.toggle('error',!!issue);
+}
+
 // 树的键盘焦点可以移到别的连接，当前详情、指标和搜索必须指向同一来源。
 function syncContext() {
   let owner=valueKey ? activeDb : selected;
@@ -185,8 +231,7 @@ function syncContext() {
   $('browseAll').hidden=!activeDb || activeDb!==db || (!db.partial && db.pattern==='*');
   if(node) {
     $('location').dataset.color=node.color;
-    $('connectionDot').classList.toggle('offline',!connected);
-    $('connectionDot').title=connected?'已连接':'未连接';
+    updateConnectionStatus(node,connected);
     const tls=node.profile.tls, transport=$('transport');
     const mode=tls?'TLS':'明文 TCP';
     if(transport.textContent!==mode) {
@@ -204,12 +249,12 @@ function syncContext() {
   }
   if((metricsSession?.profile ?? null)===profile) return;
   clearTimeout(metricsTimer);
-  metricsSession=profile ? {profile,previous:null,busy:false} : null;
+  metricsSession=profile ? {profile,node,previous:null,busy:false} : null;
   showMetricsPanel(false);
   $('metrics').hidden=!profile;
   $('metricsRefresh').title='立即刷新连接指标';
   displayMetrics();
-  if(profile) void fetchMetrics();
+  if(profile && node.issue?.kind!=='auth') void fetchMetrics();
 }
 $('metricsRefresh').onclick=fetchMetrics;
 $('metricsInterval').onchange=scheduleMetrics;
@@ -420,6 +465,7 @@ function resetValue() {
   pageBusy = false;
   valueRows = [];
   valueRawRows = [];
+  valueDeferred = [];
   valueRowsSeen.clear();
   valueKind='';
   preview.reset();
@@ -511,6 +557,7 @@ async function openProfile(n) {
   const version = ++n.version;
   n.hasSession=true;
   n.metricsReady=false;
+  n.issue=n.metricsIssue=null;
   toggle(n,true);
   render();
   say('正在读取数据库列表…');
@@ -778,6 +825,8 @@ async function openDb(db,refresh=false,pattern=db.pattern || db.profile.pattern 
 let valueRowsSeen = new Set();
 let valueRows = [];
 let valueRawRows = [];
+let valueDeferred = [];
+const maxValueBytes=8*1024*1024;
 let valueKind = '';
 let valueHasMore = false;
 let pageBusy = false;
@@ -831,7 +880,13 @@ function prettyJson(source) {
   }
   const output = [];
   let depth = 0;
-  const line = () => '\n' + '  '.repeat(depth);
+  let indentation=0;
+  const line = () => {
+    // 极深的容器会让缩进体积远超原文，超出预算时由预览区展示原文。
+    indentation+=depth*2;
+    if(indentation>maxValueBytes) throw new RangeError('缩进过多');
+    return '\n' + '  '.repeat(depth);
+  };
   for (let i=0; i<tokens.length; i++) {
     const t=tokens[i];
     if(t==='{' || t==='[') {
@@ -895,6 +950,7 @@ async function readKey(n, continuation=false, restoredFormat) {
     valueRowsSeen=new Set();
     valueRows=[];
     valueRawRows=[];
+    valueDeferred=[];
     valueKind='';
     valueHasMore=false;
     nextValue='0';
@@ -952,12 +1008,15 @@ async function readKey(n, continuation=false, restoredFormat) {
     ttl.onclick=()=>openTtlEditor(db,n,result.ttl);
     for(const [i,cells] of result.rows.entries()) {
       const raw=result.rawRows[i];
+      const deferred=result.deferred[i];
       if(result.kind==='hash'||result.kind==='set') {
-        if(valueRowsSeen.has(raw[0])) continue;
-        valueRowsSeen.add(raw[0]);
+        const identity=deferred?.identity ?? raw[0];
+        if(valueRowsSeen.has(identity)) continue;
+        valueRowsSeen.add(identity);
       }
       valueRows.push(cells);
       valueRawRows.push(raw);
+      valueDeferred.push(deferred);
     }
     if(valueKind==='string') {
       const bytes=valueRawRows.reduce((size,row)=>size+row[0].length/2,0);
@@ -965,8 +1024,9 @@ async function readKey(n, continuation=false, restoredFormat) {
     }
     $('loadedCount').textContent=valueKind==='string'?'':'已加载 '+valueRows.length.toLocaleString()+' 项';
     nextValue=result.next;
-    $('more').hidden=!result.more;
-    article.classList.toggle('partial-string',valueKind==='string' && result.more);
+    const limited=valueKind==='string' && stringAtLimit();
+    $('more').hidden=!result.more || limited;
+    article.classList.toggle('partial-string',valueKind==='string' && result.more && !limited);
     preview.render();
   } catch(e) {
     if(version===valueVersion) {
@@ -977,6 +1037,20 @@ async function readKey(n, continuation=false, restoredFormat) {
     if(version===valueVersion) {pageBusy=false; $('more').disabled=false;}
   }
 }
+function stringAtLimit() {
+  // GETRANGE 每页最多读取 64 KiB，UTF-8 字符可能跨页。
+  return valueHasMore && valueRawRows.reduce((n,row)=>n+row[0].length/2,0)>=maxValueBytes-3;
+}
+// 超时或断流时 Redis 可能已经执行了写入。锁住本次提交，保留输入供用户核对。
+function writeError(error,output) {
+  if(!error.uncertain) {
+    output.textContent=String(error);
+    return false;
+  }
+  output.textContent='写入结果未确认，可能已生效。请关闭此对话框并刷新核对，避免重复提交。'+String(error);
+  return true;
+}
+
 // 弹窗始终保存打开时的连接、DB 和原始 key；取消不发送请求。
 let ttlTarget=null;
 let savingTtl=false;
@@ -986,6 +1060,7 @@ function openTtlEditor(db,key,seconds) {
   $('ttlTarget').textContent=db.profile.name+' / '+db.name+' / '+(key.full||'(空 key)');
   $('ttlSeconds').value=String(seconds);
   $('ttlError').textContent='';
+  $('saveTtl').disabled=false;
   $('ttlDialog').showModal();
   $('ttlSeconds').select();
 }
@@ -995,7 +1070,7 @@ $('ttlDialog').addEventListener('keydown',ev=>{if(ev.metaKey) ev.stopPropagation
 $('ttlDialog').addEventListener('close',()=>{ttlTarget=null;});
 $('ttlForm').onsubmit=async ev=>{
   ev.preventDefault();
-  if(!ttlTarget || savingTtl) return;
+  if(!ttlTarget || savingTtl || $('saveTtl').disabled) return;
   const input=$('ttlSeconds').value.trim();
   const seconds=Number(input);
   if(!/^(?:-1|[0-9]+)$/.test(input) || !Number.isSafeInteger(seconds) || (seconds!==-1 && seconds<=0)) {
@@ -1004,6 +1079,7 @@ $('ttlForm').onsubmit=async ev=>{
     return;
   }
   const {db,key}=ttlTarget;
+  let uncertain=false;
   savingTtl=true;
   $('cancelTtl').disabled=$('saveTtl').disabled=true;
   $('ttlError').textContent='';
@@ -1011,8 +1087,8 @@ $('ttlForm').onsubmit=async ev=>{
     await call('set_ttl',{profile:db.profile.id,db:db.db,key:key.hex,seconds});
     $('ttlDialog').close();
     if(activeDb===db && valueKey===key) void readKey(key);
-  } catch(e) { $('ttlError').textContent=String(e); }
-  finally {savingTtl=false;$('cancelTtl').disabled=$('saveTtl').disabled=false;}
+  } catch(e) { uncertain=writeError(e,$('ttlError')); }
+  finally {savingTtl=false;$('cancelTtl').disabled=false;$('saveTtl').disabled=uncertain;}
 };
 function closeProfile(n) {
   n.version++;
@@ -1044,6 +1120,7 @@ async function disconnectProfile(n) {
     await call('disconnect',{profile:n.profile.id});
     say(n.pendingPassword?'已清除 '+n.name+' 的临时密码':n.name+' 已断开');
     n.hasSession=n.pendingPassword=false;
+    n.issue=n.metricsIssue=null;
   } catch(e) {say(e);}
   finally {n.busy=false;render();}
 }
@@ -1365,6 +1442,7 @@ function confirmDeletion(n) {
     if(n.full.startsWith('0x') || /[\u0000-\u001f\u007f]/.test(n.full)) detail('原始字节',n.hex);
   }
   const confirmButton=$('confirmDelete');
+  confirmButton.disabled=false;
   confirmButton.textContent=title;
   $('deleteError').textContent='';
   $('deleteDialog').showModal();
@@ -1444,12 +1522,12 @@ async function updateDbCount(db) {
   return '';
 }
 async function performDeletion() {
-  if(!pendingDeletion || deleting) return;
+  if(!pendingDeletion || deleting || $('confirmDelete').disabled) return;
   deleting=true;
   $('cancelDelete').disabled=$('confirmDelete').disabled=true;
   const {node:n,db,profile}=pendingDeletion;
   const id=profile.profile.id;
-  let status;
+  let status, uncertain=false;
   try {
     if(n.kind==='profile') {
       await call('delete_profile',{profile:id});
@@ -1481,10 +1559,11 @@ async function performDeletion() {
     }
     say(status);
     $('deleteDialog').close();
-  } catch(e) { $('deleteError').textContent=String(e); }
+  } catch(e) { uncertain=writeError(e,$('deleteError')); }
   finally {
     deleting=false;
-    $('cancelDelete').disabled=$('confirmDelete').disabled=false;
+    $('cancelDelete').disabled=false;
+    $('confirmDelete').disabled=uncertain;
     render();
   }
 }
@@ -1500,17 +1579,62 @@ function updatePasswordOptions() {
   const changed=protectedProfile && (host.value.trim()!==profile.host ||
     Number(port.value)!==profile.port || $('tls').checked!==profile.tls || username.value!==profile.username);
   const removing=profile?.authenticated && (clear || !remember.checked);
+  const needsPassword=!!username.value && !protectedProfile;
+  const clearUsername=clear && !!username.value;
+  username.setCustomValidity(clearUsername?'免密连接请清空用户名。':'');
   remember.disabled=clear;
   password.disabled=clear;
-  password.required=!clear && (changed || (profile?.prompt_password && remember.checked));
-  password.placeholder=clear?'':changed?'请重新输入密码':password.required?'请输入要记住的密码':
+  password.required=!clear && (needsPassword || changed || (profile?.prompt_password && remember.checked));
+  password.placeholder=clear?'':needsPassword?'请输入密码':changed?'请重新输入密码':password.required?'请输入要记住的密码':
     removing?'留空则连接时询问':protectedProfile?'留空不更改密码':'可选';
   const hint=$('passwordHint'), reenter=changed && !clear && !password.value;
-  hint.classList.toggle('warning',!!(removing || reenter));
-  hint.textContent=reenter?'连接信息已更改，请重新输入密码。'+(removing?'保存后将移除钥匙串原密码。':''):
+  hint.classList.toggle('warning',!!(removing || reenter || clearUsername));
+  hint.textContent=clearUsername?'免密连接请清空用户名。':needsPassword && !password.value?'指定用户名后需要密码。免密连接请清空用户名。':
+    reenter?'连接信息已更改，请重新输入密码。'+(removing?'保存后将移除钥匙串原密码。':''):
     removing?'保存后将从 macOS 钥匙串移除原密码。':clear?'此连接将不使用密码。':
     remember.checked?'密码保存在 macOS 钥匙串。':'密码仅用于本次连接，断开后自动清除。';
 }
+function connectionData(form) {
+  const data=Object.fromEntries(new FormData(form));
+  data.port=Number(data.port);
+  data.tls=$('tls').checked;
+  data.remember_password=$('rememberPassword').checked;
+  return data;
+}
+
+// 修改连接参数或关闭弹窗后，旧测试结果不得覆盖新状态。
+const testButton=$('testConnection'), saveButton=$('profileForm').querySelector('button.primary');
+let pendingTest=null;
+function resetConnectionTest() {
+  pendingTest=null;
+  testButton.disabled=saveButton.disabled=savingProfile;
+  testButton.textContent='测试连接';
+  $('testResult').textContent='';
+  $('formError').textContent='';
+}
+testButton.onclick=async()=>{
+  if(editingProfile || savingProfile || pendingTest) return;
+  resetConnectionTest();
+  const form=$('profileForm'), {host,port,username,password}=form.elements;
+  // 连接名称仅在保存时必填。
+  for(const field of [host,port,username,password]) if(!field.reportValidity()) return;
+  const request={};
+  pendingTest=request;
+  testButton.disabled=saveButton.disabled=true;
+  testButton.textContent='测试中…';
+  try {
+    await call('test_connection',{data:connectionData(form)});
+    if(pendingTest===request) $('testResult').textContent='连接成功';
+  } catch(e) {
+    if(pendingTest===request) $('formError').textContent=String(e);
+  } finally {
+    if(pendingTest===request) {
+      pendingTest=null;
+      testButton.disabled=saveButton.disabled=false;
+      testButton.textContent='测试连接';
+    }
+  }
+};
 function profileDialog(n=null) {
   if(savingProfile || n?.busy) return;
   editingProfile=n;
@@ -1519,7 +1643,8 @@ function profileDialog(n=null) {
   const profile=n?.profile;
   $('profileColor').value=n?.color || '';
   $('dialogTitle').textContent=profile?'编辑连接':'新建连接';
-  $('formError').textContent='';
+  testButton.hidden=$('testResult').hidden=!!profile;
+  resetConnectionTest();
   $('clearPasswordRow').hidden=!(profile?.authenticated || profile?.prompt_password);
   $('rememberPassword').checked=!!profile?.authenticated;
   $('tls').checked=!!profile?.tls;
@@ -1534,12 +1659,16 @@ $('add').onclick=$('startConnection').onclick=()=>profileDialog();
 $('startSearch').onclick=()=>{ $('pattern').focus(); $('pattern').select(); };
 $('rememberPassword').onchange=updatePasswordOptions;
 $('tls').onchange=ev=>{
+  resetConnectionTest();
   // 切到明文时不携带输入框中已有的密码。
   if(!ev.target.checked) $('profileForm').elements.password.value='';
   showTransport($('transportHint'),ev.target.checked);
   updatePasswordOptions();
 };
-$('profileForm').elements.password.oninput=updatePasswordOptions;
+$('profileForm').elements.password.oninput=()=>{
+  resetConnectionTest();
+  updatePasswordOptions();
+};
 $('clearPassword').onchange=ev=>{
   if(ev.target.checked) $('profileForm').elements.password.value='';
   $('rememberPassword').checked=!ev.target.checked && !!editingProfile?.profile.authenticated;
@@ -1549,11 +1678,12 @@ $('clearPassword').onchange=ev=>{
 $('profileForm').elements.host.onpaste=ev=>{
   if(!/[/@?#]/.test(ev.clipboardData.getData('text/plain'))) return;
   ev.preventDefault();
+  resetConnectionTest();
   $('formError').textContent='主机仅支持主机名或 IP 地址，请单独填写用户名和密码。';
 };
 for(const field of ['host','port','username']) {
   $('profileForm').elements[field].oninput=()=>{
-    if(field==='host') $('formError').textContent='';
+    resetConnectionTest();
     const profile=editingProfile?.profile;
     if(profile?.authenticated || profile?.prompt_password) $('profileForm').elements.password.value='';
     updatePasswordOptions();
@@ -1563,23 +1693,19 @@ $('cancel').onclick=()=>$('dialog').close();
 $('dialog').addEventListener('cancel',ev=>{if(savingProfile) ev.preventDefault();});
 $('dialog').addEventListener('close',()=>{
   editingProfile=null;
+  resetConnectionTest();
   $('profileForm').reset();
 });
 $('profileForm').onsubmit=async ev=>{
   ev.preventDefault();
-  if(savingProfile) return;
-  const form=ev.target;
-  const data=Object.fromEntries(new FormData(form));
-  data.port=Number(data.port);
-  data.tls=$('tls').checked;
+  if(savingProfile || pendingTest) return;
+  const data=connectionData(ev.target);
   const n=editingProfile, clearPassword=$('clearPassword').checked;
-  data.remember_password=$('rememberPassword').checked;
   const hasTemporary=n?.profile.prompt_password && (n.hasSession || n.pendingPassword);
   const color=$('profileColor').value;
   savingProfile=true;
+  resetConnectionTest();
   $('cancel').disabled=true;
-  const submit=form.querySelector('button.primary');
-  submit.disabled=true;
   try {
     let saved=n;
     if(n) {
@@ -1588,6 +1714,7 @@ $('profileForm').onsubmit=async ev=>{
       n.name=profile.name;
       n.profile=profile;
       n.hasSession=false;
+      n.issue=n.metricsIssue=null;
       render();
     } else {
       const added=await call('add_profile',{data});
@@ -1606,7 +1733,7 @@ $('profileForm').onsubmit=async ev=>{
     $('dialog').close();
     say('连接已保存');
   } catch(e) {$('formError').textContent=String(e);}
-  finally {savingProfile=false;submit.disabled=false;$('cancel').disabled=false;}
+  finally {savingProfile=false;testButton.disabled=saveButton.disabled=$('cancel').disabled=false;}
 };
 // 系统 WebKit 可独立更新。缺少原生对话框时直接说明要求，避免显示无法使用的连接入口。
 if(typeof $('dialog').showModal!=='function') {
@@ -1693,6 +1820,7 @@ async function openMutation(action,db,key=null,index=null) {
     } else if(action==='edit') {
       if(kind==='string') {
         const rawPages=valueRawRows.map(row=>row[0]);
+        let bytes=rawPages.reduce((n,text)=>n+text.length/2,0);
         let cursor=nextValue;
         if(cursor!=='0') $('mutationNote').textContent='正在读取完整字符串…';
         while(cursor!=='0') {
@@ -1703,7 +1831,11 @@ async function openMutation(action,db,key=null,index=null) {
             throw new Error('该键已删除或过期');
           }
           if(page.kind!=='string') throw new Error('键类型已变化，请刷新后编辑。');
-          for(const row of page.rawRows) rawPages.push(row[0]);
+          for(const row of page.rawRows) {
+            bytes+=row[0].length/2;
+            if(bytes>maxValueBytes) throw new Error('字符串超过 8 MiB，无法在文本编辑器中完整加载。');
+            rawPages.push(row[0]);
+          }
           cursor=page.next;
         }
         ctx.original=[rawPages.join('')];
@@ -1739,10 +1871,10 @@ $('mutationDialog').addEventListener('cancel',ev=>{if(writingValue) ev.preventDe
 $('mutationDialog').addEventListener('close',()=>{mutation=null;});
 $('mutationForm').onsubmit=async ev=>{
   ev.preventDefault();
-  if(!mutation?.ready || writingValue) return;
+  if(!mutation?.ready || writingValue || $('commitMutation').disabled) return;
   const {action,db,key,kind,original}=mutation;
   const target={profile:db.profile.id,db:db.db};
-  let keyExists=true, focusHex=null;
+  let keyExists=true, focusHex=null, uncertain=false;
   writingValue=true;
   $('cancelMutation').disabled=$('commitMutation').disabled=true;
   $('mutationError').textContent='';
@@ -1762,10 +1894,11 @@ $('mutationForm').onsubmit=async ev=>{
       keyExists=await call('change_value',{...target,key:key.hex,kind,action,original,entry});
     }
   } catch(e) {
-    $('mutationError').textContent=String(e);
+    uncertain=writeError(e,$('mutationError'));
     return;
   } finally {
-    $('cancelMutation').disabled=$('commitMutation').disabled=false;
+    $('cancelMutation').disabled=false;
+    $('commitMutation').disabled=uncertain;
     writingValue=false;
   }
   $('mutationDialog').close();

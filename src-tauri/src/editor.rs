@@ -1,11 +1,31 @@
 // 按页读取值。Hash、Set 使用 Redis 返回的真实游标，调用方无需累加行数。
-use super::{browser, App};
-use crate::profiles::Result;
+use super::{browser, App, Result};
 use serde::Serialize;
+use std::hash::{BuildHasher, RandomState};
+use std::sync::LazyLock;
 use tauri::State;
 
-const PAGE: usize = 128;
+// 集合命令返回完整成员，减少单次读取量，避免把整页大值扩成文本和 HEX。
+const PAGE: usize = 16;
 const TEXT_BYTES: usize = 64 * 1024;
+const INLINE_BYTES: usize = 1024;
+const MAX_ROW_BYTES: usize = 8 * 1024 * 1024;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DeferredRow {
+    bytes: usize,
+    cursor: String,
+    stamp: String,
+    identity: String,
+    loadable: bool,
+}
+
+// 仅在当前进程内关联摘要与读取结果。实际写操作仍逐字节比对完整原始值。
+fn stamp<T: std::hash::Hash + ?Sized>(value: &T) -> String {
+    static HASHER: LazyLock<RandomState> = LazyLock::new(RandomState::new);
+    format!("{:016x}", HASHER.hash_one(value))
+}
 
 #[derive(Serialize)]
 pub struct ValuePage {
@@ -14,6 +34,7 @@ pub struct ValuePage {
     rows: Vec<Vec<String>>,
     #[serde(rename = "rawRows")]
     raw_rows: Vec<Vec<String>>,
+    deferred: Vec<Option<DeferredRow>>,
     more: bool,
     next: String,
 }
@@ -25,11 +46,39 @@ fn display(bytes: Vec<u8>) -> (String, String) {
     (shown, raw)
 }
 
-fn literal(text: String) -> (String, String) { (text.clone(), text) }
+type Row = Vec<Vec<u8>>;
+
+fn fields(kind: &str, row: Row) -> Vec<(String, String)> {
+    row.into_iter().enumerate().map(|(i, bytes)| {
+        if (kind == "list" && i == 0) || (kind == "zset" && i == 1) {
+            let text = String::from_utf8_lossy(&bytes).into_owned();
+            (text.clone(), text)
+        } else {
+            display(bytes)
+        }
+    }).collect()
+}
+
+fn summary(bytes: &[u8]) -> String {
+    let prefix = &bytes[..bytes.len().min(320)];
+    let mut text = match std::str::from_utf8(prefix) {
+        Ok(s) => s.to_owned(),
+        Err(e) if e.error_len().is_none() => String::from_utf8_lossy(&prefix[..e.valid_up_to()]).into_owned(),
+        Err(_) => format!("[hex] {}", hex::encode(&prefix[..prefix.len().min(150)])),
+    };
+    if bytes.len() > prefix.len() { text.push('…'); }
+    text
+}
+
+#[derive(serde::Deserialize)]
+pub struct Detail {
+    kind: String,
+    stamp: String,
+}
 
 #[tauri::command]
 pub async fn inspect(
-    state: State<'_, App>, profile: String, db: u32, key: String, cursor: String,
+    state: State<'_, App>, profile: String, db: u32, key: String, cursor: String, detail: Option<Detail>,
 ) -> Result<Option<ValuePage>> {
     let id = browser(profile, db);
     let key = hex::decode(key).map_err(|_| "无效 key 编码")?;
@@ -42,52 +91,94 @@ pub async fn inspect(
     // 键确实消失时单独返回空结果，前端不会把网络或权限错误当成键过期。
     if ttl == -2 || kind == "none" { return Ok(None); }
 
-    let (cells, next) = match kind.as_str() {
+    if detail.as_ref().is_some_and(|d| d.kind != kind || kind == "string") {
+        return Err("键类型已变化，请刷新后查看".into());
+    }
+    // 有序集合和列表按位置重读一行；无序集合按原游标定位，必须匹配同一条记录。
+    let end = if detail.is_some() { offset } else { offset.saturating_add(PAGE as u64) };
+    let (cells, next): (Vec<Row>, u64) = match kind.as_str() {
         "string" => {
             // 多读一个字节判断下一页；UTF-8 字符跨页时将字符整体放到下一页。
+            let remaining = (MAX_ROW_BYTES as u64).saturating_sub(offset);
+            if remaining < 4 { return Err("字符串超出 8 MiB 预览范围".into()); }
+            let page_bytes = remaining.min(TEXT_BYTES as u64);
             let mut bytes: Vec<u8> = state.query_result(&slot, redis::cmd("GETRANGE")
-                .arg(&key).arg(offset).arg(offset.saturating_add(TEXT_BYTES as u64)).query_async(&mut connection).await)?;
-            let more = bytes.len() > TEXT_BYTES;
+                .arg(&key).arg(offset).arg(offset + page_bytes).query_async(&mut connection).await)?;
+            let more = bytes.len() > page_bytes as usize;
             if more {
-                bytes.truncate(TEXT_BYTES);
+                bytes.truncate(page_bytes as usize);
                 if let Err(e) = std::str::from_utf8(&bytes) {
                     if e.error_len().is_none() { bytes.truncate(e.valid_up_to()); }
                 }
             }
             let next = if more { offset + bytes.len() as u64 } else { 0 };
-            (vec![vec![display(bytes)]], next)
+            (vec![vec![bytes]], next)
         }
         "list" => {
             let mut values: Vec<Vec<u8>> = state.query_result(&slot, redis::cmd("LRANGE")
-                .arg(&key).arg(offset).arg(offset.saturating_add(PAGE as u64)).query_async(&mut connection).await)?;
+                .arg(&key).arg(offset).arg(end).query_async(&mut connection).await)?;
             let more = values.len() > PAGE;
             values.truncate(PAGE);
             let rows = values.into_iter().enumerate().map(|(i, value)|
-                vec![literal((offset + i as u64).to_string()), display(value)]).collect();
+                vec![(offset + i as u64).to_string().into_bytes(), value]).collect();
             (rows, if more { offset + PAGE as u64 } else { 0 })
         }
         "zset" => {
             let mut values: Vec<(Vec<u8>, String)> = state.query_result(&slot, redis::cmd("ZRANGE")
-                .arg(&key).arg(offset).arg(offset.saturating_add(PAGE as u64)).arg("WITHSCORES").query_async(&mut connection).await)?;
+                .arg(&key).arg(offset).arg(end).arg("WITHSCORES").query_async(&mut connection).await)?;
             let more = values.len() > PAGE;
             values.truncate(PAGE);
-            let rows = values.into_iter().map(|(member, score)| vec![display(member), literal(score)]).collect();
+            let rows = values.into_iter().map(|(member, score)| vec![member, score.into_bytes()]).collect();
             (rows, if more { offset + PAGE as u64 } else { 0 })
         }
         "hash" => {
             let (next, pairs): (u64, Vec<(Vec<u8>, Vec<u8>)>) = state.query_result(&slot,
                 redis::cmd("HSCAN").arg(&key).arg(offset).arg("COUNT").arg(PAGE).query_async(&mut connection).await)?;
-            (pairs.into_iter().map(|(k, v)| vec![display(k), display(v)]).collect(), next)
+            (pairs.into_iter().map(|(k, v)| vec![k, v]).collect(), next)
         }
         "set" => {
             let (next, members): (u64, Vec<Vec<u8>>) = state.query_result(&slot,
                 redis::cmd("SSCAN").arg(&key).arg(offset).arg("COUNT").arg(PAGE).query_async(&mut connection).await)?;
-            (members.into_iter().map(|v| vec![display(v)]).collect(), next)
+            (members.into_iter().map(|v| vec![v]).collect(), next)
         }
-        _ => return Err(format!("尚未支持查看 {kind} 类型的值")),
+        _ => return Err(format!("尚未支持查看 {kind} 类型的值").into()),
     };
-    let (rows, raw_rows) = cells.into_iter().map(|row| row.into_iter().unzip()).unzip();
-    Ok(Some(ValuePage { kind, ttl, rows, raw_rows, more: next != 0, next: next.to_string() }))
+    let mut rows = Vec::new();
+    let mut raw_rows = Vec::new();
+    let mut deferred = Vec::new();
+    for (i, row) in cells.into_iter().enumerate() {
+        // 列表索引和有序集合分数是显示元数据，不占成员内容的读取额度。
+        let bytes = match kind.as_str() {
+            "list" => row[1].len(),
+            "hash" => row[0].len() + row[1].len(),
+            _ => row[0].len(),
+        };
+        if let Some(request) = &detail {
+            if stamp(&row) != request.stamp { continue; }
+            if bytes > MAX_ROW_BYTES { return Err("单项超过 8 MiB，仅支持摘要".into()); }
+        } else if kind != "string" && bytes > INLINE_BYTES {
+            let cursor = if kind == "list" || kind == "zset" { offset + i as u64 } else { offset };
+            // HSCAN/SSCAN 去重只看字段或成员；短字段与普通行沿用同一字节标识。
+            let identity = if kind != "hash" && kind != "set" { String::new() }
+                else if row[0].len() <= INLINE_BYTES { hex::encode(&row[0]) }
+                else { format!("#{}", stamp(&row[0])) };
+            deferred.push(Some(DeferredRow { bytes, cursor: cursor.to_string(),
+                stamp: stamp(&row), identity, loadable: bytes <= MAX_ROW_BYTES }));
+            rows.push(row.iter().map(|cell| summary(cell)).collect());
+            raw_rows.push(Vec::new());
+            continue;
+        }
+        let (text, raw) = fields(&kind, row).into_iter().unzip();
+        rows.push(text);
+        raw_rows.push(raw);
+        deferred.push(None);
+        if detail.is_some() { break; }
+    }
+    if detail.is_some() && rows.is_empty() {
+        return Err("成员已变化，请刷新后查看".into());
+    }
+    let next = if detail.is_some() { 0 } else { next };
+    Ok(Some(ValuePage { kind, ttl, rows, raw_rows, deferred, more: next != 0, next: next.to_string() }))
 }
 
 // 原始值核对和写入在同一个脚本内完成；复合删除/改名先检查后续写权限。
@@ -208,5 +299,5 @@ pub async fn change_value(
     if kind == "list" && action == "delete" {
         cmd.arg(uuid::Uuid::new_v4().as_bytes().as_slice());
     }
-    state.query(&browser(profile, db), &cmd).await
+    state.write(&browser(profile, db), &cmd).await
 }
