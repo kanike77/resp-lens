@@ -39,6 +39,7 @@ test "$(readlink "$stage/volume/Applications")" = /Applications
 codesign --verify --deep --strict "$stage/volume/RESP Lens.app"
 hdiutil detach "$stage/volume" -quiet
 mounted=false
-(cd "$stage" && shasum -a 256 "$name" > SHA256SUMS.txt)
-mv -f "$stage/$name" "$stage/SHA256SUMS.txt" build/
-printf '%s\n' "build/$name" "build/SHA256SUMS.txt"
+# 发布说明直接使用终端输出的校验值，无需单独的校验文件。
+checksum=$(cd "$stage" && shasum -a 256 "$name")
+mv -f "$stage/$name" build/
+printf '%s\n' "build/$name" "$checksum"

@@ -12,13 +12,15 @@
 
 **Apple 芯片（ARM64） · macOS 11.0+ · Safari 15.4+ · 简体中文界面**
 
-[下载 v0.1.0 安装包（DMG）](https://github.com/kanike77/resp-lens/releases/download/v0.1.0/RESP-Lens_0.1.0_macOS_arm64.dmg) · [SHA-256 校验文件](https://github.com/kanike77/resp-lens/releases/download/v0.1.0/SHA256SUMS.txt) · [发布说明](https://github.com/kanike77/resp-lens/releases/tag/v0.1.0)
+[**下载 RESP Lens v0.1.0（DMG，6.48 MB）**](https://github.com/kanike77/resp-lens/releases/download/v0.1.0/RESP-Lens_0.1.0_macOS_arm64.dmg) · [发布说明](https://github.com/kanike77/resp-lens/releases/tag/v0.1.0)
 
-**文件校验**　将 `RESP-Lens_0.1.0_macOS_arm64.dmg` 和同版本的 `SHA256SUMS.txt` 放在同一目录，运行 `shasum -a 256 -c SHA256SUMS.txt`。校验失败请勿安装。
+打开 DMG，将 **RESP Lens** 拖入「应用程序」，再从「应用程序」启动。
 
-**安装**　打开 DMG，将 **RESP Lens** 拖入「应用程序」，从「应用程序」启动。
-
-**首次打开**　应用采用临时签名，未经 Apple 公证。macOS 可能阻止启动。仅在确认来源可信且校验通过后，参阅 [Apple 安全说明](https://support.apple.com/zh-cn/102445)。如系统提示应用已损坏或包含恶意软件，请停止安装。
+> **首次打开**
+>
+> 此版本未经 Apple 公证。如果 macOS 提示无法验证 RESP Lens，先点「完成」。确认下载来源可信且文件完整后，前往「系统设置 → 隐私与安全性」，找到 RESP Lens，点「仍要打开」。
+>
+> 若系统明确提示应用已损坏或含有恶意软件，请停止安装。[Apple 安全说明](https://support.apple.com/zh-cn/102445)
 
 ## 核心功能
 
@@ -49,7 +51,7 @@
 open "build/RESP Lens.app"
 ```
 
-**打包 DMG**　运行 `./scripts/build-dmg.sh`，在 `build/` 下生成 DMG 和 `SHA256SUMS.txt`。打包另需 [uv](https://docs.astral.sh/uv/)，脚本通过 `uvx` 调用固定版本的 dmgbuild。
+**打包 DMG**　运行 `./scripts/build-dmg.sh`，在 `build/` 下生成 DMG 并输出 SHA-256 校验值。打包另需 [uv](https://docs.astral.sh/uv/)，脚本通过 `uvx` 调用固定版本的 dmgbuild。
 
 ## 限制与安全
 

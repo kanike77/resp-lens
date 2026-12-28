@@ -12,13 +12,15 @@
 
 **Apple silicon (ARM64) · macOS 11.0+ · Safari 15.4+ · Simplified Chinese UI**
 
-[Download v0.1.0 (DMG)](https://github.com/kanike77/resp-lens/releases/download/v0.1.0/RESP-Lens_0.1.0_macOS_arm64.dmg) · [SHA-256 checksum](https://github.com/kanike77/resp-lens/releases/download/v0.1.0/SHA256SUMS.txt) · [GitHub Release](https://github.com/kanike77/resp-lens/releases/tag/v0.1.0)
+[**Download RESP Lens v0.1.0 (DMG, 6.48 MB)**](https://github.com/kanike77/resp-lens/releases/download/v0.1.0/RESP-Lens_0.1.0_macOS_arm64.dmg) · [Release notes](https://github.com/kanike77/resp-lens/releases/tag/v0.1.0)
 
-**Verify the download** with `shasum -a 256 -c SHA256SUMS.txt` in the directory containing `RESP-Lens_0.1.0_macOS_arm64.dmg` and `SHA256SUMS.txt` from the same release. Stop if verification fails.
+Open the DMG, drag **RESP Lens** into **Applications**, then launch it from there.
 
-**Install** by opening the DMG and dragging **RESP Lens** into **Applications**. Launch it from Applications.
-
-**First launch** may be blocked by macOS. The app is signed ad hoc and has not been notarized by Apple. Follow [Apple’s guidance](https://support.apple.com/en-us/102445) only if you trust the source and the checksum matches. Stop if macOS reports damage or malware.
+> **First launch**
+>
+> Apple hasn’t notarized this release. If macOS can’t verify RESP Lens, click **Done**. Once you trust the source and have verified the file’s integrity, go to **System Settings → Privacy & Security** and click **Open Anyway** next to RESP Lens.
+>
+> If macOS reports that the app is damaged or contains malware, stop the installation. [Apple’s safety guidance](https://support.apple.com/en-us/102445)
 
 ## Features
 
@@ -49,7 +51,7 @@
 open "build/RESP Lens.app"
 ```
 
-**DMG packaging** requires [uv](https://docs.astral.sh/uv/). Run `./scripts/build-dmg.sh` to build the app and generate the DMG and `SHA256SUMS.txt` in `build/`. The script uses `uvx` to run dmgbuild 2.0.0 (Python 3.11+).
+**DMG packaging** requires [uv](https://docs.astral.sh/uv/). Run `./scripts/build-dmg.sh` to save the DMG in `build/` and print its SHA-256 digest. The script uses `uvx` to run dmgbuild 2.0.0 (Python 3.11+).
 
 ## Limitations and data safety
 
