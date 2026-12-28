@@ -1,6 +1,6 @@
 <h1 align="center"><img src="ui/brand.png" width="64" height="64" alt=""><br>RESP Lens</h1>
 <p align="center">A Redis® desktop client for Apple silicon Macs with cross-database search and JSON previews.</p>
-<p align="center">Simplified Chinese UI · <a href="#installation">Download and install</a> · <a href="#build-on-macos">Build</a> · <a href="README.zh-CN.md">中文文档</a></p>
+<p align="center"><a href="https://github.com/kanike77/resp-lens/releases/download/v0.1.0/RESP-Lens_0.1.0_macOS_arm64.dmg"><strong>Download for macOS</strong></a> · <a href="#installation">Installation</a> · <a href="#build-on-macos">Build</a> · <a href="README.zh-CN.md">中文文档</a></p>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/queue-dark.png">
@@ -10,9 +10,9 @@
 
 ## Installation
 
-**Apple silicon (ARM64) · macOS 11.0+ · Safari 15.4+**
+**Apple silicon (ARM64) · macOS 11.0+ · Safari 15.4+ · Simplified Chinese UI**
 
-[GitHub Releases](https://github.com/kanike77/resp-lens/releases) · v0.1.0 is not yet published.
+[Download v0.1.0 (DMG)](https://github.com/kanike77/resp-lens/releases/download/v0.1.0/RESP-Lens_0.1.0_macOS_arm64.dmg) · [SHA-256 checksum](https://github.com/kanike77/resp-lens/releases/download/v0.1.0/SHA256SUMS.txt) · [GitHub Release](https://github.com/kanike77/resp-lens/releases/tag/v0.1.0)
 
 **Verify the download** with `shasum -a 256 -c SHA256SUMS.txt` in the directory containing `RESP-Lens_0.1.0_macOS_arm64.dmg` and `SHA256SUMS.txt` from the same release. Stop if verification fails.
 
@@ -62,7 +62,7 @@ open "build/RESP Lens.app"
 
 ## Project and license
 
-[v0.1.0 release notes (unreleased)](docs/releases/v0.1.0.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.txt)
+[v0.1.0 release notes](docs/releases/v0.1.0.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.txt)
 
 RESP Lens is an independent client. It is not endorsed, supported or certified by Redis Ltd. Redis is a registered trademark of Redis Ltd. Any rights therein are reserved to Redis Ltd.
 

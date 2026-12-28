@@ -1,6 +1,6 @@
 <h1 align="center"><img src="ui/brand.png" width="64" height="64" alt=""><br>RESP Lens</h1>
 <p align="center">支持跨库搜索和 JSON 预览的 Redis® 桌面客户端，适用于搭载 Apple 芯片的 Mac。</p>
-<p align="center">简体中文界面 · <a href="#下载安装">下载安装</a> · <a href="#从源码构建">源码构建</a> · <a href="README.md">English</a></p>
+<p align="center"><a href="https://github.com/kanike77/resp-lens/releases/download/v0.1.0/RESP-Lens_0.1.0_macOS_arm64.dmg"><strong>下载 macOS 版</strong></a> · <a href="#下载安装">安装说明</a> · <a href="#从源码构建">源码构建</a> · <a href="README.md">English</a></p>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/queue-dark.png">
@@ -10,9 +10,9 @@
 
 ## 下载安装
 
-**Apple 芯片（ARM64） · macOS 11.0+ · Safari 15.4+**
+**Apple 芯片（ARM64） · macOS 11.0+ · Safari 15.4+ · 简体中文界面**
 
-[GitHub Releases](https://github.com/kanike77/resp-lens/releases) · v0.1.0 尚未发布。
+[下载 v0.1.0 安装包（DMG）](https://github.com/kanike77/resp-lens/releases/download/v0.1.0/RESP-Lens_0.1.0_macOS_arm64.dmg) · [SHA-256 校验文件](https://github.com/kanike77/resp-lens/releases/download/v0.1.0/SHA256SUMS.txt) · [发布说明](https://github.com/kanike77/resp-lens/releases/tag/v0.1.0)
 
 **文件校验**　将 `RESP-Lens_0.1.0_macOS_arm64.dmg` 和同版本的 `SHA256SUMS.txt` 放在同一目录，运行 `shasum -a 256 -c SHA256SUMS.txt`。校验失败请勿安装。
 
@@ -62,7 +62,7 @@ open "build/RESP Lens.app"
 
 ## 项目与许可
 
-[v0.1.0 版本说明（未发布）](docs/releases/v0.1.0.zh-CN.md) · [贡献指南](CONTRIBUTING.md) · [安全说明](SECURITY.zh-CN.md) · [MIT 许可证](LICENSE) · [第三方许可与署名](THIRD_PARTY_NOTICES.txt)
+[v0.1.0 版本说明](docs/releases/v0.1.0.zh-CN.md) · [贡献指南](CONTRIBUTING.md) · [安全说明](SECURITY.zh-CN.md) · [MIT 许可证](LICENSE) · [第三方许可与署名](THIRD_PARTY_NOTICES.txt)
 
 RESP Lens 为独立开发的客户端，未经 Redis Ltd. 背书、支持或认证。Redis 是 Redis Ltd. 的注册商标，相关权利归 Redis Ltd. 所有。
 
