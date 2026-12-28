@@ -1685,7 +1685,10 @@ for(const field of ['host','port','username']) {
   $('profileForm').elements[field].oninput=()=>{
     resetConnectionTest();
     const profile=editingProfile?.profile;
-    if(profile?.authenticated || profile?.prompt_password) $('profileForm').elements.password.value='';
+    // 新建和编辑连接时，切换主机或端口都不能沿用上一个目标的密码。
+    if(field==='host' || field==='port' || profile?.authenticated || profile?.prompt_password) {
+      $('profileForm').elements.password.value='';
+    }
     updatePasswordOptions();
   };
 }

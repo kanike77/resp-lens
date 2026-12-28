@@ -9,7 +9,7 @@ publish = false
 [dependencies]
 tauri = { version = "2" }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = "1.0.157"
 redis = { version = "=0.32.7", default-features = false, features = ["tokio-native-tls-comp", "keep-alive"] }
 tokio = { version = "1", features = ["sync"] }
 keyring = { version = "3.6", features = ["apple-native"] }
